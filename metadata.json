@@ -1,0 +1,6 @@
+{
+  "name": "برنامج ميراث النسائي — العرض التفاعلي",
+  "description": "عرض فيديو تفاعلي احترافي لإنجازات وإحصائيات برنامج ميراث النسائي لحفظ السنة النبوية والمتون العلمية بدعوة البدائع",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
