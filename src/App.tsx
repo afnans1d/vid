@@ -5,8 +5,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react';
-import { MASTER_AUDIO_URL, SLIDES } from './data/slides';
+import { ChevronLeft, ChevronRight, Pause, RotateCcw } from 'lucide-react';
+import { ASSETS, MASTER_AUDIO_URL, SLIDES } from './data/slides';
 import {
   Slide1Cover,
   Slide2Numbers,
@@ -46,14 +46,30 @@ export default function App() {
   const [hasStarted, setHasStarted] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [hasEnded, setHasEnded] = useState(false);
+  const [slideAudioTime, setSlideAudioTime] = useState(0);
 
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const touchStartX = useRef<number | null>(null);
   const currentIndexRef = useRef(0);
+  const preloadedImagesRef = useRef<HTMLImageElement[]>([]);
 
   useEffect(() => {
     currentIndexRef.current = currentIndex;
   }, [currentIndex]);
+
+  // Preload & decode all logos, backgrounds, and book covers up front so slides render instantaneously
+  useEffect(() => {
+    const imgs = Object.values(ASSETS).map((src) => {
+      const img = new Image();
+      img.decoding = 'sync';
+      img.src = src;
+      if (typeof img.decode === 'function') {
+        img.decode().catch(() => {});
+      }
+      return img;
+    });
+    preloadedImagesRef.current = imgs;
+  }, []);
 
   const currentSlide = SLIDES[currentIndex];
 
@@ -74,6 +90,9 @@ export default function App() {
       }
 
       setCueIndex(nextCue);
+      if (slideIndex === 6) {
+        setSlideAudioTime(audio.currentTime);
+      }
 
       if (!audio.paused && !audio.ended) {
         rafId = window.requestAnimationFrame(syncFromAudio);
@@ -124,6 +143,7 @@ export default function App() {
       currentIndexRef.current = nextIdx;
       setCurrentIndex(nextIdx);
       setCueIndex(targetSlide.transitionAtSec === targetSlide.startSec ? 0 : -1);
+      setSlideAudioTime(targetSlide.transitionAtSec);
 
       const audio = audioElRef.current;
       if (audio) {
@@ -212,7 +232,7 @@ export default function App() {
       case 6:
         return <Slide6Activities cueIndex={activeCue} />;
       case 7:
-        return <Slide7Exams cueIndex={activeCue} />;
+        return <Slide7Exams cueIndex={activeCue} audioTime={slideAudioTime} />;
       case 8:
         return <Slide8Statistics cueIndex={activeCue} />;
       case 9:
@@ -225,9 +245,9 @@ export default function App() {
   const slideVariants = {
     enter: (dir: number) => ({
       opacity: 0,
-      scale: 0.96,
-      x: dir > 0 ? -36 : 36,
-      filter: 'blur(12px)',
+      scale: 0.97,
+      x: dir > 0 ? -28 : 28,
+      filter: 'blur(8px)',
     }),
     center: {
       opacity: 1,
@@ -235,7 +255,7 @@ export default function App() {
       x: 0,
       filter: 'blur(0px)',
       transition: {
-        duration: 0.45,
+        duration: 0.28,
         ease: [0.16, 1, 0.3, 1] as const,
       },
       transitionEnd: {
@@ -244,11 +264,11 @@ export default function App() {
     },
     exit: (dir: number) => ({
       opacity: 0,
-      scale: 1.025,
-      x: dir > 0 ? 36 : -36,
-      filter: 'blur(12px)',
+      scale: 1.02,
+      x: dir > 0 ? 28 : -28,
+      filter: 'blur(8px)',
       transition: {
-        duration: 0.28,
+        duration: 0.16,
         ease: [0.4, 0, 1, 1] as const,
       },
     }),
@@ -314,26 +334,6 @@ export default function App() {
             </motion.div>
           </AnimatePresence>
 
-          {/* Clean Initial Launch Overlay */}
-          {!hasStarted && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="absolute inset-0 z-30 flex flex-col items-center justify-end pb-9 sm:pb-12 bg-gradient-to-t from-[#FBF7F0]/80 via-transparent to-transparent"
-            >
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.currentTarget.blur();
-                  startPresentation();
-                }}
-                className="inline-flex items-center gap-3 rounded-full bg-[#3B2614] hover:bg-[#26170B] text-[#FBF7F0] px-8 py-4 text-base sm:text-lg font-semibold shadow-[0_18px_40px_-10px_rgba(59,38,20,0.48)] transition-transform hover:scale-[1.03] active:scale-[0.98] cursor-pointer whitespace-nowrap"
-              >
-                <Play className="w-5 h-5 fill-current text-[#E9C8CD]" />
-                <span>تشغيل المقطع</span>
-              </button>
-            </motion.div>
-          )}
 
           {/* Subtle Paused Overlay When Stopped via Spacebar */}
           {hasStarted && !hasEnded && !isPlaying && (

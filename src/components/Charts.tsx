@@ -13,7 +13,7 @@ interface AnimatedNumberProps {
 export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
   value,
   useArabicDigits = true,
-  duration = 1400,
+  duration = 1800,
   delayMs = 0,
   className = '',
 }) => {
@@ -86,7 +86,7 @@ export const AnimatedCircularGauge: React.FC<AnimatedCircularGaugeProps> = ({
     <motion.div
       initial={{ opacity: 0, y: 18, scale: 0.94 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: 0.75, delay, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.85, delay, ease: [0.16, 1, 0.3, 1] }}
       className={`rounded-[26px] p-5 sm:p-6 flex flex-col items-center justify-center text-center transition-all duration-500 ${
         isHighlighted
           ? 'bg-white/95 border border-[#A84452]/45 shadow-[0_18px_38px_-12px_rgba(168,68,82,0.25)]'
@@ -130,7 +130,7 @@ export const AnimatedCircularGauge: React.FC<AnimatedCircularGaugeProps> = ({
             initial={{ strokeDashoffset: circumference }}
             animate={{ strokeDashoffset: targetOffset }}
             transition={{
-              duration: 1.4,
+              duration: 1.85,
               delay: delay + 0.15,
               ease: [0.16, 1, 0.3, 1],
             }}
@@ -141,7 +141,7 @@ export const AnimatedCircularGauge: React.FC<AnimatedCircularGaugeProps> = ({
           <AnimatedNumber
             value={value}
             useArabicDigits={useArabicDigits}
-            duration={1300}
+            duration={1750}
             delayMs={Math.round((delay + 0.15) * 1000)}
             className="text-3xl sm:text-4xl font-bold text-[#3B2614] tracking-tight"
           />
@@ -249,7 +249,7 @@ export const AnimatedDonutChart: React.FC<AnimatedDonutChartProps> = ({
                   pathLength: 1,
                 }}
                 transition={{
-                  duration: 1.1,
+                  duration: 1.6,
                   ease: [0.16, 1, 0.3, 1],
                 }}
               />
@@ -264,12 +264,12 @@ export const AnimatedDonutChart: React.FC<AnimatedDonutChartProps> = ({
               key={activeSegment.id}
               initial={{ opacity: 0, scale: 0.88 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
               className="flex flex-col items-center"
             >
               <AnimatedNumber
                 value={activeSegment.value}
-                duration={1000}
+                duration={1450}
                 className="text-4xl font-bold tabular-nums"
               />
               <span

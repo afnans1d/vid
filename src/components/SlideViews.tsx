@@ -21,12 +21,13 @@ import {
 
 interface SlideViewProps {
   cueIndex: number; // -1 before audio starts, then 0, 1, 2... as each voice cue plays
+  audioTime?: number;
 }
 
 const cueMotion = {
   initial: { opacity: 0, y: 14 },
   animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.48, ease: [0.16, 1, 0.3, 1] as const },
+  transition: { duration: 0.65, ease: [0.16, 1, 0.3, 1] as const },
 };
 
 /* ============================================================================
@@ -282,77 +283,87 @@ export const Slide4Tracks: React.FC<SlideViewProps> = ({ cueIndex }) => {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-10 my-auto max-w-4xl w-full mx-auto items-stretch">
-        {cueIndex >= 2 ? (
-          <motion.div
-            initial={{ opacity: 0, y: 24, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
-            className={`rounded-[28px] p-5 sm:p-6 flex items-center gap-5 sm:gap-6 transition-all duration-500 ${
-              cueIndex === 2
-                ? 'bg-white/95 border border-[#A84452]/40 shadow-[0_18px_36px_-12px_rgba(168,68,82,0.22)]'
-                : 'ios-glass-card'
-            }`}
-          >
-            <div className="relative shrink-0">
-              <div className="relative w-28 sm:w-36 aspect-[3/4.2] rounded-xl overflow-hidden border border-[#3B2614]/15 shadow-[10px_14px_26px_-8px_rgba(59,38,20,0.35)] bg-white">
-                <img
-                  src={ASSETS.bookAdhkar}
-                  alt="غلاف متن مختصر الأذكار والآداب"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-              </div>
+        <motion.div
+          initial={false}
+          animate={
+            cueIndex >= 2
+              ? { opacity: 1, y: 0, scale: 1 }
+              : { opacity: 0, y: 12, scale: 0.96 }
+          }
+          transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+          aria-hidden={cueIndex < 2}
+          className={`rounded-[28px] p-5 sm:p-6 flex items-center gap-5 sm:gap-6 transition-all duration-300 ${
+            cueIndex < 2 ? 'pointer-events-none select-none' : ''
+          } ${
+            cueIndex === 2
+              ? 'bg-white/95 border border-[#A84452]/40 shadow-[0_18px_36px_-12px_rgba(168,68,82,0.22)]'
+              : 'ios-glass-card'
+          }`}
+        >
+          <div className="relative shrink-0">
+            <div className="relative w-28 sm:w-36 aspect-[3/4.2] rounded-xl overflow-hidden border border-[#3B2614]/15 shadow-[10px_14px_26px_-8px_rgba(59,38,20,0.35)] bg-white">
+              <img
+                src={ASSETS.bookAdhkar}
+                alt="غلاف متن مختصر الأذكار والآداب"
+                loading="eager"
+                decoding="sync"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
             </div>
+          </div>
 
-            <div className="space-y-2.5 text-right">
-              <div className="text-xs sm:text-sm font-semibold text-[#A84452]">
-                المرحلة التمهيدية
-              </div>
-              <h3 className="font-display text-xl sm:text-2xl font-bold text-[#3B2614] leading-snug">
-                متن مختصر الأذكار والآداب
-              </h3>
-              <div className="h-[2px] w-14 bg-[#A84452]/40 rounded-full" />
+          <div className="space-y-2.5 text-right">
+            <div className="text-xs sm:text-sm font-semibold text-[#A84452]">
+              المرحلة التمهيدية
             </div>
-          </motion.div>
-        ) : (
-          <div className="h-[220px]" aria-hidden="true" />
-        )}
+            <h3 className="font-display text-xl sm:text-2xl font-bold text-[#3B2614] leading-snug">
+              متن مختصر الأذكار والآداب
+            </h3>
+            <div className="h-[2px] w-14 bg-[#A84452]/40 rounded-full" />
+          </div>
+        </motion.div>
 
-        {cueIndex >= 3 ? (
-          <motion.div
-            initial={{ opacity: 0, y: 24, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
-            className={`rounded-[28px] p-5 sm:p-6 flex items-center gap-5 sm:gap-6 transition-all duration-500 ${
-              cueIndex === 3
-                ? 'bg-white/95 border border-[#A84452]/40 shadow-[0_18px_36px_-12px_rgba(168,68,82,0.22)]'
-                : 'ios-glass-card'
-            }`}
-          >
-            <div className="relative shrink-0">
-              <div className="relative w-28 sm:w-36 aspect-[3/4.2] rounded-xl overflow-hidden border border-[#3B2614]/15 shadow-[10px_14px_26px_-8px_rgba(59,38,20,0.35)] bg-white">
-                <img
-                  src={ASSETS.bookUsul}
-                  alt="غلاف متن أصول الإسلام"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-              </div>
+        <motion.div
+          initial={false}
+          animate={
+            cueIndex >= 3
+              ? { opacity: 1, y: 0, scale: 1 }
+              : { opacity: 0, y: 12, scale: 0.96 }
+          }
+          transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+          aria-hidden={cueIndex < 3}
+          className={`rounded-[28px] p-5 sm:p-6 flex items-center gap-5 sm:gap-6 transition-all duration-300 ${
+            cueIndex < 3 ? 'pointer-events-none select-none' : ''
+          } ${
+            cueIndex === 3
+              ? 'bg-white/95 border border-[#A84452]/40 shadow-[0_18px_36px_-12px_rgba(168,68,82,0.22)]'
+              : 'ios-glass-card'
+          }`}
+        >
+          <div className="relative shrink-0">
+            <div className="relative w-28 sm:w-36 aspect-[3/4.2] rounded-xl overflow-hidden border border-[#3B2614]/15 shadow-[10px_14px_26px_-8px_rgba(59,38,20,0.35)] bg-white">
+              <img
+                src={ASSETS.bookUsul}
+                alt="غلاف متن أصول الإسلام"
+                loading="eager"
+                decoding="sync"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
             </div>
+          </div>
 
-            <div className="space-y-2.5 text-right">
-              <div className="text-xs sm:text-sm font-semibold text-[#3B2614]/75">
-                المرحلة التمهيدية
-              </div>
-              <h3 className="font-display text-xl sm:text-2xl font-bold text-[#3B2614] leading-snug">
-                متن أصول الإسلام
-              </h3>
-              <div className="h-[2px] w-14 bg-[#3B2614]/35 rounded-full" />
+          <div className="space-y-2.5 text-right">
+            <div className="text-xs sm:text-sm font-semibold text-[#3B2614]/75">
+              المرحلة التمهيدية
             </div>
-          </motion.div>
-        ) : (
-          <div className="h-[220px]" aria-hidden="true" />
-        )}
+            <h3 className="font-display text-xl sm:text-2xl font-bold text-[#3B2614] leading-snug">
+              متن أصول الإسلام
+            </h3>
+            <div className="h-[2px] w-14 bg-[#3B2614]/35 rounded-full" />
+          </div>
+        </motion.div>
       </div>
     </div>
   );
@@ -480,8 +491,8 @@ export const Slide5Mechanism: React.FC<SlideViewProps> = ({ cueIndex }) => {
                         key={step.title}
                         initial={{ opacity: 0, x: -14 }}
                         animate={{ opacity: 1, x: 0 }}
-                        transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-                        className={`w-full text-right rounded-2xl p-3.5 sm:p-4 transition-all duration-500 border ${
+                        transition={{ duration: 0.78, ease: [0.16, 1, 0.3, 1] }}
+                        className={`w-full text-right rounded-2xl p-3.5 sm:p-4 transition-all duration-700 border ${
                           isCurrentlySpoken
                             ? 'bg-white border-[#A84452] shadow-[0_12px_28px_-8px_rgba(168,68,82,0.28)] scale-[1.02]'
                             : 'ios-glass-card border-[#3B2614]/12'
@@ -627,7 +638,20 @@ export const Slide6Activities: React.FC<SlideViewProps> = ({ cueIndex }) => {
    SLIDE 7 — PROGRAM PATH, EXAMS & CERTIFICATION
    Cues: 0 = title, 1 = study/review/link times card, 2 = exams, 3 = certificate
    ============================================================================ */
-export const Slide7Exams: React.FC<SlideViewProps> = ({ cueIndex }) => {
+function computeSlide7Progress(t: number): number {
+  const lerp = (a: number, b: number, t0: number, t1: number) =>
+    a + (b - a) * Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
+
+  if (t <= 124.59) return 0;
+  if (t < 129.85) return lerp(0, 28, 124.59, 129.85);
+  if (t < 137.79) return lerp(28, 56, 129.85, 137.79);
+  if (t < 146.16) return lerp(56, 78, 137.79, 146.16);
+  if (t < 153.85) return lerp(78, 100, 146.16, 153.85);
+  return 100;
+}
+
+export const Slide7Exams: React.FC<SlideViewProps> = ({ cueIndex, audioTime = 0 }) => {
+  const barPercent = cueIndex >= 1 ? computeSlide7Progress(audioTime) : 0;
   return (
     <div className="flex flex-col justify-between h-full w-full gap-5 py-2 overflow-hidden">
       <div className="text-center space-y-3 max-w-3xl mx-auto shrink-0">
@@ -739,18 +763,23 @@ export const Slide7Exams: React.FC<SlideViewProps> = ({ cueIndex }) => {
           className="ios-glass-card rounded-[22px] px-6 py-3.5 flex flex-col gap-2.5 shrink-0"
         >
           <div className="flex items-center justify-between text-xs sm:text-sm font-bold text-[#3B2614]">
-            <span>أوقات الحفظ والمراجعة والربط</span>
-            <span>إتمام المقرر</span>
-            <span>الاختبار والسرد</span>
-            <span className="text-[#A84452]">شهادة الإتمام</span>
+            <span className={barPercent < 28 ? 'text-[#A84452] transition-colors' : 'transition-colors'}>
+              أوقات الحفظ والمراجعة والربط
+            </span>
+            <span className={barPercent >= 28 && barPercent < 56 ? 'text-[#A84452] transition-colors' : 'transition-colors'}>
+              إتمام المقرر
+            </span>
+            <span className={barPercent >= 56 && barPercent < 78 ? 'text-[#A84452] transition-colors' : 'transition-colors'}>
+              الاختبار والسرد
+            </span>
+            <span className={barPercent >= 78 ? 'text-[#A84452] transition-colors' : 'text-[#3B2614]/70 transition-colors'}>
+              شهادة الإتمام
+            </span>
           </div>
           <div className="h-2.5 w-full rounded-full bg-[#3B2614]/10 overflow-hidden p-0.5">
-            <motion.div
-              className="h-full rounded-full bg-gradient-to-l from-[#3B2614] via-[#7E2C38] to-[#A84452]"
-              animate={{
-                width: cueIndex >= 3 ? '100%' : cueIndex === 2 ? '72%' : '32%',
-              }}
-              transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
+            <div
+              className="h-full rounded-full bg-gradient-to-l from-[#3B2614] via-[#7E2C38] to-[#A84452] transition-[width] duration-75 ease-linear"
+              style={{ width: `${barPercent}%` }}
             />
           </div>
         </motion.div>
@@ -855,7 +884,7 @@ export const Slide8Statistics: React.FC<SlideViewProps> = ({ cueIndex }) => {
                 </div>
                 <div className="flex items-baseline gap-2">
                   <span className="font-display text-3xl sm:text-4xl font-bold text-white tabular-nums">
-                    &quot; <AnimatedNumber value={11748} duration={2000} /> &quot;
+                    &quot; <AnimatedNumber value={11748} duration={2400} /> &quot;
                   </span>
                   <span className="text-sm sm:text-base font-medium text-[#E9C8CD]">
                     ولله الحمد
@@ -884,7 +913,7 @@ export const Slide8Statistics: React.FC<SlideViewProps> = ({ cueIndex }) => {
                     strokeDasharray={2 * Math.PI * 26}
                     initial={{ strokeDashoffset: 2 * Math.PI * 26 }}
                     animate={{ strokeDashoffset: 0 }}
-                    transition={{ duration: 1.9, ease: [0.16, 1, 0.3, 1] }}
+                    transition={{ duration: 2.3, ease: [0.16, 1, 0.3, 1] }}
                   />
                 </svg>
               </div>
@@ -957,11 +986,11 @@ export const Slide8Statistics: React.FC<SlideViewProps> = ({ cueIndex }) => {
                         strokeDasharray={circ}
                         initial={{ strokeDashoffset: circ }}
                         animate={{ strokeDashoffset: offset }}
-                        transition={{ duration: 1.2, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                        transition={{ duration: 1.75, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
                       />
                     </svg>
                     <span className="absolute text-sm font-bold text-[#3B2614] tabular-nums">
-                      <AnimatedNumber value={seg.value} duration={1100} />
+                      <AnimatedNumber value={seg.value} duration={1600} />
                     </span>
                   </div>
                 </div>
@@ -1009,25 +1038,33 @@ export const Slide9Closing: React.FC<SlideViewProps> = ({ cueIndex }) => {
 
   return (
     <div className="flex flex-col justify-between h-full w-full py-2 sm:py-3 px-3 sm:px-10 overflow-hidden text-center">
-      {/* Top Emblem & Clean Eyebrow Title (Zero Colliding Underline, Uncropped Logo) */}
-      <div className="flex flex-col items-center gap-3 shrink-0 pt-1">
-        <img
+      {/* Top Emblem First, Then Closing Title — Clean Hierarchy & Uncropped Logo */}
+      <div className="flex flex-col items-center gap-3 shrink-0 pt-1 min-h-[120px] sm:min-h-[132px]">
+        <motion.img
           src={ASSETS.mirathLogo}
           alt="شعار برنامج ميراث"
+          loading="eager"
+          decoding="sync"
           referrerPolicy="no-referrer"
+          initial={{ opacity: 0, scale: 0.9, y: -8 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
           className="h-14 sm:h-16 w-auto object-contain p-1.5 shrink-0"
         />
 
-        {cueIndex >= 0 && (
-          <motion.h2
-            initial={{ opacity: 0, filter: 'blur(8px)', y: 6 }}
-            animate={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
-            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-            className="font-display text-2xl sm:text-4xl font-bold text-[#A84452] leading-[1.5]"
-          >
-            وفي الختام..
-          </motion.h2>
-        )}
+        <motion.h2
+          initial={false}
+          animate={
+            cueIndex >= 0
+              ? { opacity: 1, filter: 'blur(0px)', y: 0 }
+              : { opacity: 0, filter: 'blur(8px)', y: 6 }
+          }
+          transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
+          aria-hidden={cueIndex < 0}
+          className="font-display text-2xl sm:text-4xl font-bold text-[#A84452] leading-[1.5]"
+        >
+          وفي الختام..
+        </motion.h2>
       </div>
 
       {/* Unified Flowing Text With Clear Hierarchy — Snappy Blur-to-Clear Reveal */}
