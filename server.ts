@@ -1,5 +1,9 @@
 import express from 'express';
 import path from 'path';
+import fs from 'fs';
+import os from 'os';
+import crypto from 'crypto';
+import { execFile } from 'child_process';
 import dotenv from 'dotenv';
 import { GoogleGenAI } from '@google/genai';
 import { createServer as createViteServer } from 'vite';
@@ -31,6 +35,310 @@ interface SlideInput {
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '35mb' }));
+
+  const exportJobs = new Map<string, { dir: string; frameCount: number; createdAt: number }>();
+
+  const cleanupJob = (jobId: string) => {
+    const job = exportJobs.get(jobId);
+    if (!job) return;
+    exportJobs.delete(jobId);
+    fs.rm(job.dir, { recursive: true, force: true }, () => {});
+  };
+
+  // Sweep stale temp export jobs older than 15 minutes
+  setInterval(() => {
+    const cutoff = Date.now() - 15 * 60 * 1000;
+    for (const [id, job] of exportJobs.entries()) {
+      if (job.createdAt < cutoff) cleanupJob(id);
+    }
+  }, 5 * 60 * 1000).unref();
+
+  const probeDuration = (filePath: string): Promise<number> =>
+    new Promise((resolve, reject) => {
+      execFile(
+        'ffprobe',
+        [
+          '-v',
+          'error',
+          '-show_entries',
+          'format=duration',
+          '-of',
+          'default=noprint_wrappers=1:nokey=1',
+          filePath,
+        ],
+        (err, stdout) => {
+          if (err) return reject(err);
+          const d = parseFloat(stdout.trim());
+          if (!Number.isFinite(d) || d <= 0) return reject(new Error('Invalid audio duration'));
+          resolve(d);
+        }
+      );
+    });
+
+  app.get('/api/export-video/status', (_req, res) => {
+    execFile('ffmpeg', ['-version'], (err) => {
+      res.json({ available: !err });
+    });
+  });
+
+  app.post('/api/export-video/start', (_req, res) => {
+    try {
+      const jobId = crypto.randomUUID();
+      const dir = path.join(os.tmpdir(), `mirath-export-${jobId}`);
+      fs.mkdirSync(dir, { recursive: true });
+      exportJobs.set(jobId, { dir, frameCount: 0, createdAt: Date.now() });
+      res.json({ jobId });
+    } catch (err) {
+      console.error('[Export Start Error]', err);
+      res.status(500).json({ error: 'تعذّر بدء تجهيز الفيديو.' });
+    }
+  });
+
+  const saveExportFrame = (
+    jobId: string,
+    index: number,
+    dataUrl: string
+  ): { ok: true } | { ok: false; error: string } => {
+    if (
+      typeof jobId !== 'string' ||
+      !exportJobs.has(jobId) ||
+      typeof index !== 'number' ||
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index > 3000 ||
+      typeof dataUrl !== 'string'
+    ) {
+      return { ok: false, error: 'بيانات الإطار غير صالحة.' };
+    }
+
+    const match = dataUrl.match(/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/);
+    if (!match) {
+      return { ok: false, error: 'صيغة الصورة غير مدعومة.' };
+    }
+
+    const job = exportJobs.get(jobId)!;
+    const ext = match[1] === 'png' ? 'png' : 'jpg';
+    const fileName = `frame_${String(index).padStart(4, '0')}.${ext}`;
+    fs.writeFileSync(path.join(job.dir, fileName), Buffer.from(match[2], 'base64'));
+    job.frameCount = Math.max(job.frameCount, index + 1);
+    return { ok: true };
+  };
+
+  app.post('/api/export-video/frame', (req, res) => {
+    try {
+      const { jobId, index, dataUrl } = req.body as {
+        jobId?: string;
+        index?: number;
+        dataUrl?: string;
+      };
+      const result = saveExportFrame(jobId ?? '', index ?? -1, dataUrl ?? '');
+      if (!result.ok) {
+        res.status(400).json({ error: result.error });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      console.error('[Export Frame Error]', err);
+      res.status(500).json({ error: 'تعذّر حفظ أحد إطارات الفيديو.' });
+    }
+  });
+
+  app.post('/api/export-video/frames', (req, res) => {
+    try {
+      const { jobId, frames } = req.body as {
+        jobId?: string;
+        frames?: Array<{ index?: number; dataUrl?: string }>;
+      };
+      if (
+        typeof jobId !== 'string' ||
+        !exportJobs.has(jobId) ||
+        !Array.isArray(frames) ||
+        frames.length === 0 ||
+        frames.length > 40
+      ) {
+        res.status(400).json({ error: 'بيانات دفعة الإطارات غير صالحة.' });
+        return;
+      }
+
+      for (const frame of frames) {
+        const result = saveExportFrame(jobId, frame?.index ?? -1, frame?.dataUrl ?? '');
+        if (!result.ok) {
+          res.status(400).json({ error: result.error });
+          return;
+        }
+      }
+      res.json({ ok: true, count: frames.length });
+    } catch (err) {
+      console.error('[Export Frames Batch Error]', err);
+      res.status(500).json({ error: 'تعذّر حفظ دفعة إطارات الفيديو.' });
+    }
+  });
+
+  app.post('/api/export-video/cancel', (req, res) => {
+    const { jobId } = req.body as { jobId?: string };
+    if (typeof jobId === 'string' && exportJobs.has(jobId)) {
+      cleanupJob(jobId);
+    }
+    res.json({ ok: true });
+  });
+
+  app.post('/api/export-video/finish', async (req, res) => {
+    const { jobId, audioUrl, segments } = req.body as {
+      jobId?: string;
+      audioUrl?: string;
+      segments?: Array<{ frameIndex: number; durationSec: number; ext: 'png' | 'jpg' }>;
+    };
+
+    if (
+      typeof jobId !== 'string' ||
+      !exportJobs.has(jobId) ||
+      !Array.isArray(segments) ||
+      segments.length === 0
+    ) {
+      res.status(400).json({ error: 'بيانات تجميع الفيديو غير مكتملة.' });
+      return;
+    }
+
+    const job = exportJobs.get(jobId)!;
+
+    try {
+      let audioPath: string | null = null;
+      let audioDuration = 0;
+
+      if (typeof audioUrl === 'string' && audioUrl.trim().length > 0) {
+        // Strictly resolve audio filename inside public/assets/aistudio
+        const safeName = path.basename(audioUrl.split('?')[0]);
+        const audioDir = path.resolve(process.cwd(), 'public', 'assets', 'aistudio');
+        const resolved = path.resolve(audioDir, safeName);
+        if (!resolved.startsWith(audioDir + path.sep) || !fs.existsSync(resolved)) {
+          cleanupJob(jobId);
+          res.status(400).json({ error: 'ملف الصوت غير موجود.' });
+          return;
+        }
+        audioPath = resolved;
+        audioDuration = await probeDuration(audioPath);
+      }
+
+      const concatLines: string[] = ['ffconcat version 1.0'];
+      let totalSegDur = 0;
+      let lastFile = '';
+      for (const seg of segments) {
+        if (
+          typeof seg.frameIndex !== 'number' ||
+          !Number.isInteger(seg.frameIndex) ||
+          seg.frameIndex < 0 ||
+          typeof seg.durationSec !== 'number' ||
+          !Number.isFinite(seg.durationSec) ||
+          seg.durationSec <= 0
+        ) {
+          continue;
+        }
+        const ext = seg.ext === 'png' ? 'png' : 'jpg';
+        const fileName = `frame_${String(seg.frameIndex).padStart(4, '0')}.${ext}`;
+        const fullFrame = path.join(job.dir, fileName);
+        if (!fs.existsSync(fullFrame)) continue;
+        concatLines.push(`file '${fileName}'`);
+        concatLines.push(`duration ${seg.durationSec.toFixed(4)}`);
+        totalSegDur += seg.durationSec;
+        lastFile = fileName;
+      }
+
+      if (!lastFile) {
+        cleanupJob(jobId);
+        res.status(400).json({ error: 'لم يتم استلام إطارات صالحة.' });
+        return;
+      }
+
+      if (!audioPath) {
+        audioDuration = totalSegDur;
+      }
+
+      // Pad final frame if segments are slightly shorter than exact audio duration
+      const remaining = audioDuration - totalSegDur;
+      if (remaining > 0.01) {
+        concatLines.push(`file '${lastFile}'`);
+        concatLines.push(`duration ${remaining.toFixed(4)}`);
+      }
+      // ffconcat requires trailing file entry without duration so previous duration is honored
+      concatLines.push(`file '${lastFile}'`);
+
+      const concatPath = path.join(job.dir, 'concat.txt');
+      const outputPath = path.join(job.dir, 'mirath_full_hd.mp4');
+      fs.writeFileSync(concatPath, concatLines.join('\n') + '\n', 'utf8');
+
+      const ffmpegArgs: string[] = [
+        '-y',
+        '-f',
+        'concat',
+        '-safe',
+        '0',
+        '-i',
+        concatPath,
+      ];
+      if (audioPath) {
+        ffmpegArgs.push('-i', audioPath, '-map', '0:v:0', '-map', '1:a:0');
+      } else {
+        ffmpegArgs.push('-map', '0:v:0');
+      }
+      ffmpegArgs.push(
+        '-vf',
+        'scale=1920:1080:flags=lanczos,format=yuv420p',
+        '-c:v',
+        'libx264',
+        '-preset',
+        'veryfast',
+        '-crf',
+        '17',
+        '-r',
+        '30',
+        '-vsync',
+        'cfr'
+      );
+      if (audioPath) {
+        ffmpegArgs.push('-c:a', 'aac', '-b:a', '256k', '-ar', '48000');
+      }
+      ffmpegArgs.push(
+        '-movflags',
+        '+faststart',
+        '-t',
+        audioDuration.toFixed(3),
+        outputPath
+      );
+
+      await new Promise<void>((resolve, reject) => {
+        execFile(
+          'ffmpeg',
+          ffmpegArgs,
+          { maxBuffer: 1024 * 1024 * 16 },
+          (err, _stdout, stderr) => {
+            if (err) {
+              console.error('[FFMPEG Error]', stderr);
+              return reject(new Error('تعذّر ترميز الفيديو باستخدام ffmpeg.'));
+            }
+            resolve();
+          }
+        );
+      });
+
+      const stat = fs.statSync(outputPath);
+      res.setHeader('Content-Type', 'video/mp4');
+      res.setHeader('Content-Length', String(stat.size));
+      res.setHeader('Content-Disposition', 'attachment; filename="mirath-presentation.mp4"');
+      res.setHeader('X-Export-Duration', audioDuration.toFixed(3));
+
+      const stream = fs.createReadStream(outputPath);
+      stream.on('close', () => cleanupJob(jobId));
+      stream.on('error', () => cleanupJob(jobId));
+      stream.pipe(res);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'فشل تصدير الفيديو.';
+      console.error('[Export Finish Error]', message);
+      cleanupJob(jobId);
+      if (!res.headersSent) {
+        res.status(500).json({ error: message });
+      }
+    }
+  });
 
   app.post('/api/align-audio', async (req, res) => {
     try {

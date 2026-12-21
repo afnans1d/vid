@@ -1,4 +1,4 @@
-import { ASSETS, MASTER_AUDIO_URL, MIRATH_COLORS, SLIDES, toArabicDigits } from '../data/slides';
+import { ASSETS, MASTER_AUDIO_URL, MIRATH_COLORS, SLIDES, TOTAL_PRESENTATION_DURATION_SEC, computeSlide8Progress, computeVisionPillarProgress, toArabicDigits } from '../data/slides';
 
 export interface ExportProgress {
   percent: number;
@@ -7,6 +7,7 @@ export interface ExportProgress {
   slideTitle: string;
   slideIndex: number;
   totalSlides: number;
+  phaseLabel: string;
 }
 
 export interface ExportController {
@@ -20,12 +21,58 @@ const HEIGHT = 720;
 const FONT_DISPLAY = '"Thmanyah Serif Display", "Thmanyah Sans", serif';
 const FONT_EDITORIAL = '"Thmanyah Serif Text", "Thmanyah Sans", serif';
 const FONT_SANS = '"Thmanyah Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+const FONT_SAMPLE = 'برنامج ميراث النسائي ١٢٣٤٥٦٧٨٩٠ 0123456789 ٪،.ﷺ';
+
+async function loadThmanyahFonts(): Promise<void> {
+  if (typeof document === 'undefined' || !document.fonts) return;
+  const specs = [
+    '300 24px "Thmanyah Sans"',
+    '400 24px "Thmanyah Sans"',
+    '500 24px "Thmanyah Sans"',
+    '700 24px "Thmanyah Sans"',
+    '900 24px "Thmanyah Sans"',
+    '400 32px "Thmanyah Serif Display"',
+    '500 32px "Thmanyah Serif Display"',
+    '700 48px "Thmanyah Serif Display"',
+    '900 48px "Thmanyah Serif Display"',
+    '400 22px "Thmanyah Serif Text"',
+    '500 22px "Thmanyah Serif Text"',
+    '700 24px "Thmanyah Serif Text"',
+  ];
+  await Promise.allSettled(specs.map((spec) => document.fonts.load(spec, FONT_SAMPLE)));
+  await document.fonts.ready;
+}
+
+function warmupCanvasFonts(ctx: CanvasRenderingContext2D): void {
+  const specs = [
+    `400 18px ${FONT_SANS}`,
+    `500 18px ${FONT_SANS}`,
+    `700 24px ${FONT_SANS}`,
+    `500 22px ${FONT_EDITORIAL}`,
+    `700 24px ${FONT_EDITORIAL}`,
+    `700 48px ${FONT_DISPLAY}`,
+  ];
+  ctx.save();
+  ctx.globalAlpha = 0.01;
+  specs.forEach((spec) => {
+    ctx.font = spec;
+    ctx.fillText(FONT_SAMPLE, -500, -500);
+  });
+  ctx.restore();
+}
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
+    img.onload = async () => {
+      try {
+        if (typeof img.decode === 'function') await img.decode();
+      } catch {
+        // Ignore decode warning if image already loaded
+      }
+      resolve(img);
+    };
     img.onerror = () => resolve(null);
     img.src = src;
   });
@@ -166,7 +213,7 @@ function drawGlassCard(
 
 function easeOutCubic(t: number): number {
   const c = Math.min(1, Math.max(0, t));
-  return 1 - Math.pow(1 - c, 3);
+  return 1 - Math.pow(1 - c, 2.2);
 }
 
 function drawCircularGaugeCard(
@@ -220,7 +267,7 @@ function drawCircularGaugeCard(
 
   const pct = Math.round((value / max) * 100);
   ctx.fillStyle = MIRATH_COLORS.taupe;
-  ctx.font = `600 13px ${FONT_SANS}`;
+  ctx.font = `500 13px ${FONT_SANS}`;
   ctx.fillText(arabicDigits ? `${toArabicDigits(pct)}٪` : `${pct}%`, cx, cy + 20);
 
   // Label
@@ -255,28 +302,30 @@ function computeSyncedState(t: number): { slideIndex: number; cueIndex: number }
   return { slideIndex, cueIndex };
 }
 
-function computeSlide7Progress(t: number): number {
-  const lerp = (a: number, b: number, t0: number, t1: number) =>
-    a + (b - a) * Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
-  if (t <= 132.7) return 0;
-  if (t < 137.49) return lerp(0, 28, 132.7, 137.49);
-  if (t < 145.04) return lerp(28, 56, 137.49, 145.04);
-  if (t < 154.58) return lerp(56, 78, 145.04, 154.58);
-  if (t < 162.4) return lerp(78, 100, 154.58, 162.4);
-  return 100;
+
+interface RenderOverride {
+  slideIndex: number;
+  cueIndex: number;
+  settled: boolean;
+  barTime?: number;
 }
 
 function renderSlideToCanvas(
   ctx: CanvasRenderingContext2D,
   t: number,
-  images: Record<string, HTMLImageElement | null>
+  images: Record<string, HTMLImageElement | null>,
+  override?: RenderOverride
 ) {
-  const { slideIndex, cueIndex } = computeSyncedState(t);
+  const synced = override ?? computeSyncedState(t);
+  const { slideIndex, cueIndex } = synced;
   const slide = SLIDES[slideIndex];
+  const progressTime = override?.barTime ?? t;
   const cueProg = (c: number, dur = 0.8) => {
+    if (override?.settled) return 1;
     const start = slide.cues[c]?.startSec ?? slide.startSec;
     return Math.min(1, Math.max(0, (t - (start - 0.08)) / dur));
   };
+  void progressTime;
 
   // Clear background
   ctx.fillStyle = '#F7F1E7';
@@ -347,22 +396,22 @@ function renderSlideToCanvas(
     ctx.stroke();
 
     if (cueIndex >= 0) {
-      const p = easeOutCubic(cueProg(0, 0.65));
+      const p = easeOutCubic(cueProg(0, 1.05));
       ctx.save();
       ctx.globalAlpha = p;
       ctx.fillStyle = MIRATH_COLORS.espresso;
       ctx.font = `700 72px ${FONT_DISPLAY}`;
       ctx.textAlign = 'center';
-      ctx.fillText('برنامج ميراث النسائي', cx, iy + 290 + (1 - p) * 14);
+      ctx.fillText('برنامج ميراث النسائي', cx, iy + 290 + (1 - p) * 10);
       ctx.restore();
     }
     if (cueIndex >= 1) {
-      const p = easeOutCubic(cueProg(1, 0.6));
+      const p = easeOutCubic(cueProg(1, 1.15));
       ctx.save();
       ctx.globalAlpha = p;
       ctx.fillStyle = MIRATH_COLORS.rose;
       ctx.fillRect(cx - 64 * p, iy + 328, 128 * p, 3);
-      ctx.font = `600 34px ${FONT_EDITORIAL}`;
+      ctx.font = `500 34px ${FONT_EDITORIAL}`;
       ctx.textAlign = 'center';
       ctx.fillText('لحفظ السنة النبوية والمتون العلمية', cx, iy + 388);
       ctx.restore();
@@ -376,16 +425,19 @@ function renderSlideToCanvas(
     ctx.fillStyle = 'rgba(168, 68, 82, 0.55)';
     ctx.fillRect(cx - 42, iy + 82, 84, 3);
 
-    const p0 = easeOutCubic(cueProg(0, 0.7));
-    const p2 = cueIndex >= 2 ? easeOutCubic(cueProg(2, 0.9)) : 0;
+    const slideProg = (dur = 1.15) =>
+      override?.settled ? 1 : Math.min(1, Math.max(0, (t - slide.transitionAtSec) / dur));
+    const pLeaf = easeOutCubic(slideProg(1.15));
+    const pDay = easeOutCubic(slideProg(1.8));
+    const p2 = cueIndex >= 2 ? easeOutCubic(cueProg(2, 1.85)) : 0;
 
     const cw = 420;
     const ch = 410;
     const cardX = cx - cw / 2;
-    const cardY = iy + 132 + (1 - p0) * 14;
+    const cardY = iy + 132 + (1 - pLeaf) * 18;
 
     ctx.save();
-    ctx.globalAlpha = p0;
+    ctx.globalAlpha = pLeaf;
     drawGlassCard(ctx, cardX, cardY, cw, ch, 36);
 
     // Month Header Strip
@@ -418,7 +470,7 @@ function renderSlideToCanvas(
     // Hero Day Number
     ctx.fillStyle = MIRATH_COLORS.rose;
     ctx.font = `700 132px ${FONT_DISPLAY}`;
-    ctx.fillText(toArabicDigits(Math.max(1, Math.round(9 * p0))), cx, cardY + 252);
+    ctx.fillText(toArabicDigits(Math.max(1, Math.round(9 * pDay))), cx, cardY + 252);
 
     // Thin divider
     ctx.fillStyle = 'rgba(59, 38, 20, 0.14)';
@@ -456,7 +508,7 @@ function renderSlideToCanvas(
     items.forEach((m, i) => {
       if (cueIndex >= i) {
         const x = ix + iw - cw - i * (cw + gap);
-        drawCircularGaugeCard(ctx, x, y, cw, ch, m.value, m.max, m.label, undefined, m.color, cueProg(i, 1.2), cueIndex === i);
+        drawCircularGaugeCard(ctx, x, y, cw, ch, m.value, m.max, m.label, undefined, m.color, cueProg(i, 1.9), cueIndex === i);
       }
     });
   } else if (slide.id === 4) {
@@ -468,7 +520,7 @@ function renderSlideToCanvas(
     }
     if (cueIndex >= 1) {
       ctx.fillStyle = MIRATH_COLORS.cocoa;
-      ctx.font = `600 22px ${FONT_EDITORIAL}`;
+      ctx.font = `500 22px ${FONT_EDITORIAL}`;
       drawWrappedText(
         ctx,
         'برنامج يعنى بحفظ السنة النبوية والمتون العلمية ، وشرحها في بيئة علمية تعليمية محفزة ..',
@@ -491,23 +543,29 @@ function renderSlideToCanvas(
     const y = iy + 205;
     pillars.forEach((pl, i) => {
       if (cueIndex >= pl.cue) {
-        const p = easeOutCubic(cueProg(pl.cue, 0.75));
+        const p = easeOutCubic(cueProg(pl.cue, 1.15));
+        const barRatio =
+          override?.settled || cueIndex > pl.cue
+            ? 1
+            : cueIndex === pl.cue
+            ? computeVisionPillarProgress(t, pl.cue) / 100
+            : 0;
         const x = ix + iw - cw - i * (cw + gap);
         ctx.save();
         ctx.globalAlpha = p;
-        drawGlassCard(ctx, x, y + (1 - p) * 14, cw, ch, 26, cueIndex === pl.cue);
+        drawGlassCard(ctx, x, y + (1 - p) * 10, cw, ch, 26, cueIndex === pl.cue);
         ctx.fillStyle = pl.color;
         ctx.font = `700 32px ${FONT_DISPLAY}`;
         ctx.textAlign = 'right';
-        ctx.fillText(pl.num, x + cw - 28, y + (1 - p) * 14 + 54);
+        ctx.fillText(pl.num, x + cw - 28, y + (1 - p) * 10 + 54);
         ctx.fillStyle = MIRATH_COLORS.espresso;
         ctx.font = `500 17px ${FONT_SANS}`;
-        drawWrappedText(ctx, pl.text, x + cw - 28, y + (1 - p) * 14 + 98, cw - 56, 30, 'right', 6);
-        // Progress accent bar
+        drawWrappedText(ctx, pl.text, x + cw - 28, y + (1 - p) * 10 + 98, cw - 56, 30, 'right', 6);
+        // Progress accent bar synced live with speech duration
         ctx.fillStyle = 'rgba(59, 38, 20, 0.1)';
-        ctx.fillRect(x + 28, y + (1 - p) * 14 + ch - 30, cw - 56, 4);
+        ctx.fillRect(x + 28, y + (1 - p) * 10 + ch - 30, cw - 56, 5);
         ctx.fillStyle = pl.color;
-        ctx.fillRect(x + cw - 28 - (cw - 56) * p, y + (1 - p) * 14 + ch - 30, (cw - 56) * p, 4);
+        ctx.fillRect(x + cw - 28 - (cw - 56) * barRatio, y + (1 - p) * 10 + ch - 30, (cw - 56) * barRatio, 5);
         ctx.restore();
       }
     });
@@ -520,7 +578,7 @@ function renderSlideToCanvas(
     }
     if (cueIndex >= 1) {
       ctx.fillStyle = MIRATH_COLORS.cocoa;
-      ctx.font = `600 20px ${FONT_EDITORIAL}`;
+      ctx.font = `500 20px ${FONT_EDITORIAL}`;
       drawWrappedText(
         ctx,
         'مسار الحفظ : واعتمد فيه هذا الفصل وهي ( المرحلة التمهيدية) بحفظ متن مختصر الأذكار والآداب ومتن أصول الإسلام',
@@ -543,7 +601,7 @@ function renderSlideToCanvas(
     const y = iy + 220;
     books.forEach((b, i) => {
       if (cueIndex >= b.cue) {
-        const p = easeOutCubic(cueProg(b.cue, 0.3));
+        const p = easeOutCubic(cueProg(b.cue, 1.05));
         const x = i === 0 ? startX + cw + gap : startX;
         ctx.save();
         ctx.globalAlpha = p;
@@ -557,7 +615,7 @@ function renderSlideToCanvas(
         }
         ctx.textAlign = 'right';
         ctx.fillStyle = b.accent;
-        ctx.font = `600 15px ${FONT_SANS}`;
+        ctx.font = `700 15px ${FONT_SANS}`;
         ctx.fillText('المرحلة التمهيدية', x + cw - 198, y + 86 + (1 - p) * 10);
         ctx.fillStyle = MIRATH_COLORS.espresso;
         ctx.font = `700 26px ${FONT_DISPLAY}`;
@@ -589,7 +647,7 @@ function renderSlideToCanvas(
       ctx.font = `700 26px ${FONT_SANS}`;
       ctx.fillText('حضورياً يوم السبت', rx, ry + 78);
       ctx.fillStyle = MIRATH_COLORS.rose;
-      ctx.font = `600 20px ${FONT_SANS}`;
+      ctx.font = `700 20px ${FONT_SANS}`;
       ctx.fillText('فترة العصر', rx, ry + 114);
       ctx.strokeStyle = 'rgba(59, 38, 20, 0.1)';
       ctx.beginPath();
@@ -604,7 +662,7 @@ function renderSlideToCanvas(
         ctx.fillStyle = 'rgba(59, 38, 20, 0.05)';
         ctx.fill();
         ctx.fillStyle = MIRATH_COLORS.espresso;
-        ctx.font = `600 15px ${FONT_SANS}`;
+        ctx.font = `500 15px ${FONT_SANS}`;
         drawWrappedText(ctx, 'تكلف الطالبة بحفظ المقدار الجديد ، وتربط ذلك المحفوظ ، ومراجعة المحفوظ السابق', rx - 18, ry + 308, rightW - 88, 26, 'right', 3);
       }
     }
@@ -628,12 +686,12 @@ function renderSlideToCanvas(
         cur.title.replace(/^\d+\.\s*/, ''),
         `المرحلة ${toArabicDigits(activeIdx + 1)} من ٣`,
         cur.color,
-        1,
+        cueProg(cur.cue, 1.6),
         false
       );
       steps.forEach((st, i) => {
         if (cueIndex >= st.cue) {
-          const p = easeOutCubic(cueProg(st.cue, 0.6));
+          const p = easeOutCubic(cueProg(st.cue, 1.1));
           const sx = ix + 234;
           const sw = leftW - 258;
           const sy = ry + 48 + i * 102;
@@ -668,31 +726,39 @@ function renderSlideToCanvas(
     const ry = iy + 145;
     const rw = iw * 0.5 - 12;
     if (cueIndex >= 1) {
-      drawGlassCard(ctx, ix + iw - rw, ry, rw, 175, 24, cueIndex === 1);
+      const p1 = easeOutCubic(cueProg(1, 1.1));
+      ctx.save();
+      ctx.globalAlpha = p1;
+      drawGlassCard(ctx, ix + iw - rw, ry + (1 - p1) * 12, rw, 175, 24, cueIndex === 1);
       ctx.textAlign = 'right';
       ctx.fillStyle = MIRATH_COLORS.espresso;
       ctx.font = `700 22px ${FONT_SANS}`;
-      ctx.fillText('المسابقة التنافسية بين الحلق', ix + iw - 28, ry + 54);
+      ctx.fillText('المسابقة التنافسية بين الحلق', ix + iw - 28, ry + 54 + (1 - p1) * 12);
       ctx.fillStyle = MIRATH_COLORS.cocoa;
       ctx.font = `500 17px ${FONT_SANS}`;
-      drawWrappedText(ctx, 'تقام مسابقة تنافسية بين الحلق ، ويتم جمع النقاط ، وتكريم الحلقة الفائزة بآخر الفصل', ix + iw - 28, ry + 96, rw - 56, 30, 'right', 3);
+      drawWrappedText(ctx, 'تقام مسابقة تنافسية بين الحلق ، ويتم جمع النقاط ، وتكريم الحلقة الفائزة بآخر الفصل', ix + iw - 28, ry + 96 + (1 - p1) * 12, rw - 56, 30, 'right', 3);
+      ctx.restore();
     }
     if (cueIndex >= 2) {
-      drawGlassCard(ctx, ix + iw - rw, ry + 195, rw, 175, 24, cueIndex === 2);
+      const p2 = easeOutCubic(cueProg(2, 1.1));
+      ctx.save();
+      ctx.globalAlpha = p2;
+      drawGlassCard(ctx, ix + iw - rw, ry + 195 + (1 - p2) * 12, rw, 175, 24, cueIndex === 2);
       ctx.textAlign = 'right';
       ctx.fillStyle = MIRATH_COLORS.espresso;
       ctx.font = `700 22px ${FONT_SANS}`;
-      ctx.fillText('سؤال الأسبوع', ix + iw - 28, ry + 249);
+      ctx.fillText('سؤال الأسبوع', ix + iw - 28, ry + 249 + (1 - p2) * 12);
       ctx.fillStyle = MIRATH_COLORS.cocoa;
       ctx.font = `500 17px ${FONT_SANS}`;
-      drawWrappedText(ctx, 'مسابقة اسبوعية عبر الواتساب ، يتم إرسال مقطع وسؤال ، ويتم تكريم الفائزات بيوم وقت البرنامج', ix + iw - 28, ry + 291, rw - 56, 30, 'right', 3);
+      drawWrappedText(ctx, 'مسابقة اسبوعية عبر الواتساب ، يتم إرسال مقطع وسؤال ، ويتم تكريم الفائزات بيوم وقت البرنامج', ix + iw - 28, ry + 291 + (1 - p2) * 12, rw - 56, 30, 'right', 3);
+      ctx.restore();
     }
     const gw = (iw * 0.5 - 32) / 2;
     if (cueIndex >= 3) {
-      drawCircularGaugeCard(ctx, ix + gw + 20, ry + 20, gw, 330, 10, 15, 'سؤال الاسبوع : 10', 'عبر الواتساب', MIRATH_COLORS.rose, cueProg(3, 1.0), cueIndex === 3, false);
+      drawCircularGaugeCard(ctx, ix + gw + 20, ry + 20, gw, 330, 10, 15, 'سؤال الاسبوع : 10', 'عبر الواتساب', MIRATH_COLORS.rose, cueProg(3, 1.85), cueIndex === 3, false);
     }
     if (cueIndex >= 4) {
-      drawCircularGaugeCard(ctx, ix, ry + 20, gw, 330, 5, 15, 'الأنشطة الحضورية : 5', 'مسابقات الحلق', MIRATH_COLORS.espresso, cueProg(4, 1.0), cueIndex === 4, false);
+      drawCircularGaugeCard(ctx, ix, ry + 20, gw, 330, 5, 15, 'الأنشطة الحضورية : 5', 'مسابقات الحلق', MIRATH_COLORS.espresso, cueProg(4, 1.85), cueIndex === 4, false);
     }
   } else if (slide.id === 8) {
     if (cueIndex >= 0) {
@@ -703,7 +769,7 @@ function renderSlideToCanvas(
     }
     if (cueIndex >= 1) {
       ctx.fillStyle = MIRATH_COLORS.cocoa;
-      ctx.font = `600 20px ${FONT_EDITORIAL}`;
+      ctx.font = `500 20px ${FONT_EDITORIAL}`;
       ctx.textAlign = 'center';
       ctx.fillText('يقسم المسار الى أوقات الحفظ وأوقات للمراجعة والربط', cx, iy + 96);
     }
@@ -718,19 +784,23 @@ function renderSlideToCanvas(
     const ch = 278;
     cards.forEach((c, i) => {
       if (cueIndex >= c.cue) {
+        const p = easeOutCubic(cueProg(c.cue, 1.1));
         const x = ix + iw - cw - i * (cw + gap);
-        drawGlassCard(ctx, x, y, cw, ch, 24, cueIndex === c.cue);
+        ctx.save();
+        ctx.globalAlpha = p;
+        drawGlassCard(ctx, x, y + (1 - p) * 14, cw, ch, 24, cueIndex === c.cue);
         ctx.textAlign = 'right';
         ctx.fillStyle = MIRATH_COLORS.espresso;
         ctx.font = `700 20px ${FONT_SANS}`;
-        drawWrappedText(ctx, c.title, x + cw - 26, y + 54, cw - 52, 30, 'right', 2);
+        drawWrappedText(ctx, c.title, x + cw - 26, y + 54 + (1 - p) * 14, cw - 52, 30, 'right', 2);
         ctx.fillStyle = MIRATH_COLORS.cocoa;
         ctx.font = `500 16px ${FONT_SANS}`;
-        drawWrappedText(ctx, c.desc, x + cw - 26, y + 114, cw - 52, 28, 'right', 6);
+        drawWrappedText(ctx, c.desc, x + cw - 26, y + 114 + (1 - p) * 14, cw - 52, 28, 'right', 6);
+        ctx.restore();
       }
     });
     if (cueIndex >= 1) {
-      const pct = computeSlide7Progress(t);
+      const pct = computeSlide8Progress(t);
       const by = iy + ih - 94;
       drawGlassCard(ctx, ix, by, iw, 82, 20);
       const labels = [
@@ -769,7 +839,7 @@ function renderSlideToCanvas(
     }
     if (cueIndex >= 1) {
       ctx.fillStyle = MIRATH_COLORS.rose;
-      ctx.font = `600 22px ${FONT_EDITORIAL}`;
+      ctx.font = `500 22px ${FONT_EDITORIAL}`;
       ctx.textAlign = 'center';
       ctx.fillText('بحمد الله وفضله وتوفيقه', cx, iy + 84);
     }
@@ -800,42 +870,47 @@ function renderSlideToCanvas(
       let startA = -Math.PI / 2;
       segs.forEach((s, i) => {
         const frac = s.value / total;
-        const endA = startA + frac * Math.PI * 2;
+        const fullEndA = startA + frac * Math.PI * 2;
         if (i < revealed) {
+          const isNewest = i === revealed - 1;
+          const pArc = isNewest ? easeOutCubic(cueProg(i + 2, 2.2)) : 1;
+          const sweepSpan = Math.max(0.05, (fullEndA - startA - 0.04) * pArc);
           ctx.save();
           ctx.globalAlpha = activeIdx !== null && activeIdx !== i ? 0.35 : 1;
           ctx.beginPath();
-          ctx.arc(dcx, dcy, dr, startA + 0.02, endA - 0.02);
+          ctx.arc(dcx, dcy, dr, startA + 0.02, startA + 0.02 + sweepSpan);
           ctx.strokeStyle = s.color;
           ctx.lineWidth = activeIdx === i ? 29 : 24;
           ctx.lineCap = 'round';
           ctx.stroke();
           ctx.restore();
         }
-        startA = endA;
+        startA = fullEndA;
       });
       ctx.textAlign = 'center';
       if (activeIdx !== null) {
         const s = segs[activeIdx];
+        const pNum = easeOutCubic(cueProg(activeIdx + 2, 2.1));
         ctx.fillStyle = MIRATH_COLORS.espresso;
         ctx.font = `700 44px ${FONT_SANS}`;
-        ctx.fillText(toArabicDigits(s.value), dcx, dcy + 2);
+        ctx.fillText(toArabicDigits(Math.round(s.value * pNum)), dcx, dcy + 2);
         ctx.fillStyle = s.color;
         ctx.font = `700 16px ${FONT_SANS}`;
         ctx.fillText(s.short, dcx, dcy + 30);
       } else if (cueIndex >= 5) {
+        const pTot = easeOutCubic(cueProg(5, 2.1));
         ctx.fillStyle = MIRATH_COLORS.taupe;
-        ctx.font = `600 14px ${FONT_SANS}`;
+        ctx.font = `500 14px ${FONT_SANS}`;
         ctx.fillText('إجمالي الطالبات', dcx, dcy - 30);
         ctx.fillStyle = MIRATH_COLORS.espresso;
         ctx.font = `700 50px ${FONT_SANS}`;
-        ctx.fillText('١١٠', dcx, dcy + 18);
+        ctx.fillText(toArabicDigits(Math.round(110 * pTot)), dcx, dcy + 18);
         ctx.fillStyle = MIRATH_COLORS.rose;
-        ctx.font = `600 14px ${FONT_SANS}`;
+        ctx.font = `500 14px ${FONT_SANS}`;
         ctx.fillText('١١٠ في مسارات الإتمام', dcx, dcy + 46);
       } else {
         ctx.fillStyle = MIRATH_COLORS.taupe;
-        ctx.font = `600 16px ${FONT_SANS}`;
+        ctx.font = `500 16px ${FONT_SANS}`;
         ctx.fillText('إحصائيات الإتمام', dcx, dcy + 6);
       }
     }
@@ -845,21 +920,26 @@ function renderSlideToCanvas(
     segs.forEach((s, i) => {
       const targetCue = i + 2;
       if (cueIndex >= targetCue) {
+        const pCard = easeOutCubic(cueProg(targetCue, 1.8));
         const col = i % 2;
         const row = Math.floor(i / 2);
         const sx = ix + (col === 0 ? cardW + 18 : 0);
-        const sy = gy + row * (cardH + 20);
+        const sy = gy + row * (cardH + 20) + (1 - pCard) * 14;
+        ctx.save();
+        ctx.globalAlpha = pCard;
         drawGlassCard(ctx, sx, sy, cardW, cardH, 24, cueIndex === targetCue);
         ctx.textAlign = 'right';
         ctx.fillStyle = s.color;
         ctx.font = `700 14px ${FONT_SANS}`;
-        ctx.fillText(`${toArabicDigits(Math.round((s.value / total) * 100))}٪`, sx + cardW - 22, sy + 36);
+        const pct = Math.round((s.value / total) * 100 * pCard);
+        ctx.fillText(`${toArabicDigits(pct)}٪`, sx + cardW - 22, sy + 36);
         ctx.fillStyle = MIRATH_COLORS.espresso;
         ctx.font = `700 19px ${FONT_SANS}`;
         drawWrappedText(ctx, s.label, sx + cardW - 22, sy + 68, cardW - 44, 26, 'right', 2);
         ctx.fillStyle = MIRATH_COLORS.cocoa;
         ctx.font = `500 14px ${FONT_SANS}`;
         drawWrappedText(ctx, s.detail, sx + cardW - 22, sy + 124, cardW - 44, 22, 'right', 3);
+        ctx.restore();
       }
     });
   } else if (slide.id === 10) {
@@ -877,8 +957,8 @@ function renderSlideToCanvas(
     ctx.fillStyle = 'rgba(168, 68, 82, 0.55)';
     ctx.fillRect(cx - 42, iy + 82, 84, 3);
 
-    const pSaved = easeOutCubic(cueProg(0, 1.4));
-    const pReview = cueIndex >= 1 ? easeOutCubic(cueProg(1, 1.6)) : 0;
+    const pSaved = easeOutCubic(cueProg(0, 2.3));
+    const pReview = cueIndex >= 1 ? easeOutCubic(cueProg(1, 2.6)) : 0;
 
     // Central Dual-Arc Watch Dial
     const dcy = iy + ih * 0.52;
@@ -990,7 +1070,7 @@ function renderSlideToCanvas(
     if (mirathLogo) drawContainImage(ctx, mirathLogo, cx - 105, iy + 6, 210, 74);
 
     if (cueIndex >= 0) {
-      const p = easeOutCubic(cueProg(0, 0.45));
+      const p = easeOutCubic(cueProg(0, 1.0));
       ctx.save();
       ctx.globalAlpha = p;
       ctx.fillStyle = MIRATH_COLORS.rose;
@@ -1000,7 +1080,7 @@ function renderSlideToCanvas(
       ctx.restore();
     }
     const lines = [
-      { cue: 1, text: 'ما أجمل أن تُعمَر الأوقات بحفظ حديث رسول الله ﷺ، وأن تتعلّق القلوب بسنّته، وتسمو الهمم في طلب العلم والعمل به.', font: `600 22px ${FONT_EDITORIAL}`, color: MIRATH_COLORS.espresso },
+      { cue: 1, text: 'ما أجمل أن تُعمَر الأوقات بحفظ حديث رسول الله ﷺ، وأن تتعلّق القلوب بسنّته، وتسمو الهمم في طلب العلم والعمل به.', font: `500 22px ${FONT_EDITORIAL}`, color: MIRATH_COLORS.espresso },
       { cue: 2, text: 'نسأل الله أن يجعل القرآن والسنة ربيع قلوبنا، ونور صدورنا، وأن يرزقنا العلم النافع والعمل الصالح، وأن يجعل ما حفظناه حجةً لنا لا علينا.', font: `500 20px ${FONT_EDITORIAL}`, color: MIRATH_COLORS.cocoa },
       { cue: 3, text: 'وأن يبارك في هذه الجهود، ويجعلها غرسًا طيبًا، يمتد أثره، ويعظم أجره، ويكون لنا ميراثًا من الخير لا ينقطع.', font: `500 20px ${FONT_EDITORIAL}`, color: MIRATH_COLORS.cocoa },
       { cue: 4, text: 'فاللهم اجعلنا من أهل السنة، العاملين بها، الداعين إليها، والثابتين عليها حتى نلقاك', font: `700 24px ${FONT_EDITORIAL}`, color: MIRATH_COLORS.roseDeep },
@@ -1008,7 +1088,7 @@ function renderSlideToCanvas(
     let curY = iy + 196;
     lines.forEach((ln) => {
       if (cueIndex >= ln.cue) {
-        const p = easeOutCubic(cueProg(ln.cue, 0.55));
+        const p = easeOutCubic(cueProg(ln.cue, 1.35));
         ctx.save();
         ctx.globalAlpha = cueIndex === ln.cue ? p : 0.88;
         ctx.fillStyle = cueIndex === ln.cue && ln.cue !== 4 ? MIRATH_COLORS.espresso : ln.color;
@@ -1020,53 +1100,217 @@ function renderSlideToCanvas(
   }
 }
 
+interface ExportSegment {
+  slideIndex: number;
+  slideId: number;
+  cueIndex: number;
+  sampleTime: number;
+  barTime?: number;
+  durationSec: number;
+  settled: boolean;
+  dedupeKey: string;
+}
+
+function pushSampledWindow(
+  segments: ExportSegment[],
+  slideIndex: number,
+  slideId: number,
+  cueIndex: number,
+  winStart: number,
+  winEnd: number,
+  fps: number,
+  keyPrefix: string,
+  settledEnd = true
+) {
+  const totalDur = winEnd - winStart;
+  if (totalDur <= 0.01) return;
+  const steps = Math.max(1, Math.round(totalDur * fps));
+  const stepDur = totalDur / steps;
+  for (let k = 0; k < steps; k++) {
+    const sampleTime = winStart + stepDur * (k + 0.5);
+    const isFinalHold = settledEnd && k === steps - 1;
+    segments.push({
+      slideIndex,
+      slideId,
+      cueIndex,
+      sampleTime,
+      barTime: slideId === 8 ? sampleTime : undefined,
+      durationSec: stepDur,
+      settled: isFinalHold,
+      dedupeKey: `${keyPrefix}-f${k}`,
+    });
+  }
+}
+
+function buildExportSegments(totalDuration: number): ExportSegment[] {
+  const segments: ExportSegment[] = [];
+  const dataSlides = new Set([2, 3, 6, 7, 9, 10]);
+
+  SLIDES.forEach((slide, si) => {
+    const slideStart = si === 0 ? 0 : slide.transitionAtSec;
+    const slideEnd = si < SLIDES.length - 1 ? SLIDES[si + 1].transitionAtSec : totalDuration;
+
+    // Pre-cue silent lead-in (Slide 2 animates leaf entrance, Slide 11 shows Mirath logo first)
+    const firstCueStart = slide.cues[0]?.startSec ?? slideStart;
+    if (firstCueStart > slideStart + 0.05) {
+      if (slide.id === 2) {
+        const animDur = Math.min(firstCueStart - slideStart, 0.85);
+        pushSampledWindow(segments, si, slide.id, -1, slideStart, slideStart + animDur, 14, `s${slide.id}-lead`, false);
+        const rem = firstCueStart - (slideStart + animDur);
+        if (rem > 0.02) {
+          segments.push({
+            slideIndex: si,
+            slideId: slide.id,
+            cueIndex: -1,
+            sampleTime: firstCueStart - 0.02,
+            durationSec: rem,
+            settled: false,
+            dedupeKey: `s${slide.id}-lead-hold`,
+          });
+        }
+      } else {
+        segments.push({
+          slideIndex: si,
+          slideId: slide.id,
+          cueIndex: -1,
+          sampleTime: slideStart,
+          durationSec: firstCueStart - slideStart,
+          settled: false,
+          dedupeKey: `s${slide.id}-c-1`,
+        });
+      }
+    }
+
+    slide.cues.forEach((cue, ci) => {
+      const cueStart = ci === 0 ? Math.max(slideStart, cue.startSec) : cue.startSec;
+      const cueEnd = ci < slide.cues.length - 1 ? slide.cues[ci + 1].startSec : slideEnd;
+      const dur = cueEnd - cueStart;
+      if (dur <= 0.01) return;
+
+      if (slide.id === 4 && ci >= 2) {
+        // Slide 4 (Vision): calm card reveal, then smooth live underline bar gliding across the entire spoken pillar
+        const enterEnd = Math.min(cueEnd, cueStart + 1.15);
+        pushSampledWindow(segments, si, slide.id, ci, cueStart, enterEnd, 12, `s${slide.id}-c${ci}-in`, false);
+        if (cueEnd > enterEnd + 0.02) {
+          pushSampledWindow(segments, si, slide.id, ci, enterEnd, cueEnd, 4, `s${slide.id}-c${ci}-bar`, false);
+        }
+        return;
+      }
+
+      if (slide.id === 8 && ci >= 1) {
+        // Card entrance at 12 fps, then smooth live bottom progress bar across the rest of the cue
+        const enterEnd = Math.min(cueEnd, cueStart + 1.15);
+        pushSampledWindow(segments, si, slide.id, ci, cueStart, enterEnd, 12, `s${slide.id}-c${ci}-in`, false);
+        if (cueEnd > enterEnd + 0.02) {
+          pushSampledWindow(segments, si, slide.id, ci, enterEnd, cueEnd, 5, `s${slide.id}-c${ci}-bar`, false);
+        }
+        return;
+      }
+
+      const isDataCue = dataSlides.has(slide.id);
+      const targetAnimDur =
+        slide.id === 10
+          ? 2.6
+          : slide.id === 9 && ci >= 2
+          ? 2.2
+          : isDataCue
+          ? 1.9
+          : slide.id === 11
+          ? 1.35
+          : slide.id === 5 && ci >= 2
+          ? 1.05
+          : 1.15;
+      const animDur = Math.min(dur, targetAnimDur);
+      const fps = isDataCue ? 12 : 10;
+
+      pushSampledWindow(segments, si, slide.id, ci, cueStart, cueStart + animDur, fps, `s${slide.id}-c${ci}-a`, false);
+
+      // Single crisp held frame during quiet reading pause after animation completes
+      const holdDur = cueEnd - (cueStart + animDur);
+      if (holdDur > 0.01) {
+        segments.push({
+          slideIndex: si,
+          slideId: slide.id,
+          cueIndex: ci,
+          sampleTime: Math.min(cueEnd, cueStart + animDur + 0.1),
+          durationSec: holdDur,
+          settled: true,
+          dedupeKey: `s${slide.id}-c${ci}-hold`,
+        });
+      }
+    });
+  });
+
+  return segments;
+}
+
 export async function exportPresentationVideo(
   onProgress: (p: ExportProgress) => void,
   onComplete: (blob: Blob, ext: string) => void,
   onError: (message: string) => void
 ): Promise<ExportController> {
   let cancelled = false;
-  let finishingEarly = false;
-  let rafId = 0;
-  let audioEl: HTMLAudioElement | null = null;
-  let audioCtx: AudioContext | null = null;
-  let recorder: MediaRecorder | null = null;
-  let combinedStream: MediaStream | null = null;
+  let activeJobId: string | null = null;
+  let activeAbort: AbortController | null = null;
 
-  const cleanup = () => {
-    if (rafId) cancelAnimationFrame(rafId);
-    if (audioEl) {
-      audioEl.pause();
-      audioEl.src = '';
-    }
-    if (combinedStream) {
-      combinedStream.getTracks().forEach((t) => t.stop());
-    }
-    if (audioCtx && audioCtx.state !== 'closed') {
-      audioCtx.close().catch(() => {});
-    }
+  const cancelServerJob = (jobId: string) => {
+    fetch('/api/export-video/cancel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jobId }),
+    }).catch(() => {});
   };
 
   const controller: ExportController = {
     cancel: () => {
       cancelled = true;
-      if (recorder && recorder.state !== 'inactive') {
-        recorder.stop();
+      activeAbort?.abort();
+      if (activeJobId) {
+        cancelServerJob(activeJobId);
+        activeJobId = null;
       }
-      cleanup();
     },
     finishEarly: () => {
-      finishingEarly = true;
-      if (recorder && recorder.state !== 'inactive') {
-        recorder.stop();
-      }
+      // Server export finishes in seconds with full presentation; no early cut needed
     },
   };
 
   try {
-    await document.fonts.ready;
+    await loadThmanyahFonts();
 
-    // Preload all unique visual assets
+    // Confirm audio duration & ffmpeg availability
+    const statusRes = await fetch('/api/export-video/status');
+    const statusData = (await statusRes.json()) as { available?: boolean };
+    if (!statusData.available) {
+      throw new Error('محرّك تصدير الفيديو غير متاح حالياً.');
+    }
+
+    const totalDuration = MASTER_AUDIO_URL
+      ? await new Promise<number>((resolve) => {
+          const a = new Audio(MASTER_AUDIO_URL);
+          a.preload = 'metadata';
+          const finish = (d: number) => {
+            a.src = '';
+            resolve(d);
+          };
+          a.addEventListener('loadedmetadata', () => finish(Number.isFinite(a.duration) && a.duration > 0 ? a.duration : TOTAL_PRESENTATION_DURATION_SEC), { once: true });
+          a.addEventListener('error', () => finish(TOTAL_PRESENTATION_DURATION_SEC), { once: true });
+        })
+      : TOTAL_PRESENTATION_DURATION_SEC;
+
+    if (cancelled) return controller;
+
+    // Preload and fully decode ALL visual assets before drawing a single frame
+    onProgress({
+      percent: 4,
+      currentTime: 0,
+      duration: totalDuration,
+      slideTitle: SLIDES[0].shortTitle,
+      slideIndex: 1,
+      totalSlides: SLIDES.length,
+      phaseLabel: 'تحميل الصور والخطوط بدقة Full HD...',
+    });
+
     const urls = Array.from(new Set(Object.values(ASSETS)));
     const loaded = await Promise.all(urls.map(loadImage));
     const images: Record<string, HTMLImageElement | null> = {};
@@ -1076,107 +1320,174 @@ export async function exportPresentationVideo(
 
     if (cancelled) return controller;
 
+    // Start server ffmpeg export session
+    const startRes = await fetch('/api/export-video/start', { method: 'POST' });
+    if (!startRes.ok) throw new Error('تعذّر بدء جلسة تصدير الفيديو.');
+    const { jobId } = (await startRes.json()) as { jobId: string };
+    activeJobId = jobId;
+
+    // Build exact frame-locked timeline covering ALL 11 slides (0.00s -> 279.09s)
+    const segments = buildExportSegments(totalDuration);
+
+    // Prepare crisp 1920x1080 Full HD canvas (1.5x logical supersampling)
+    const EXPORT_WIDTH = 1920;
+    const EXPORT_HEIGHT = 1080;
+    const EXPORT_SCALE = EXPORT_WIDTH / WIDTH;
+
     const canvas = document.createElement('canvas');
-    canvas.width = WIDTH;
-    canvas.height = HEIGHT;
-    const ctx = canvas.getContext('2d');
+    canvas.width = EXPORT_WIDTH;
+    canvas.height = EXPORT_HEIGHT;
+    const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) {
-      onError('تعذّر إنشاء مساحة تسجيل الفيديو في هذا المتصفح.');
-      return controller;
+      throw new Error('تعذّر إنشاء مساحة تصدير الفيديو.');
     }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
 
-    audioEl = new Audio(MASTER_AUDIO_URL);
-    audioEl.crossOrigin = 'anonymous';
-    audioEl.preload = 'auto';
+    warmupCanvasFonts(ctx);
 
-    await new Promise<void>((resolve, reject) => {
-      if (!audioEl) return reject(new Error('No audio'));
-      const onReady = () => resolve();
-      const onFail = () => reject(new Error('تعذّر تحميل ملف الصوت'));
-      if (audioEl.readyState >= 2) return resolve();
-      audioEl.addEventListener('canplay', onReady, { once: true });
-      audioEl.addEventListener('error', onFail, { once: true });
-    });
+    const frameIndexByKey = new Map<string, number>();
+    const serverSegments: Array<{ frameIndex: number; durationSec: number; ext: 'png' | 'jpg' }> = [];
+    const pendingBatch: Array<{ index: number; dataUrl: string }> = [];
+    let nextFrameIndex = 0;
+    const BATCH_SIZE = 12;
 
-    if (cancelled) {
-      cleanup();
-      return controller;
-    }
-
-    const duration = audioEl.duration || 279.09;
-
-    audioCtx = new AudioContext();
-    const source = audioCtx.createMediaElementSource(audioEl);
-    const dest = audioCtx.createMediaStreamDestination();
-    const silentGain = audioCtx.createGain();
-    silentGain.gain.value = 0;
-    source.connect(dest);
-    source.connect(silentGain);
-    silentGain.connect(audioCtx.destination);
-
-    const canvasStream = canvas.captureStream(30);
-    combinedStream = new MediaStream([
-      ...canvasStream.getVideoTracks(),
-      ...dest.stream.getAudioTracks(),
-    ]);
-
-    const mimeCandidates = [
-      'video/webm;codecs=vp9,opus',
-      'video/webm;codecs=vp8,opus',
-      'video/webm',
-      'video/mp4',
-    ];
-    const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
-    const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
-
-    const chunks: BlobPart[] = [];
-    recorder = new MediaRecorder(combinedStream, {
-      ...(mimeType ? { mimeType } : {}),
-      videoBitsPerSecond: 4_500_000,
-    });
-
-    recorder.ondataavailable = (ev) => {
-      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+    const flushBatch = async () => {
+      if (pendingBatch.length === 0) return;
+      const frames = pendingBatch.splice(0, pendingBatch.length);
+      const uploadRes = await fetch('/api/export-video/frames', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jobId, frames }),
+      });
+      if (!uploadRes.ok) {
+        throw new Error('تعذّر إرسال إطارات الفيديو.');
+      }
+      // Yield to paint live progress updates smoothly
+      await new Promise((resolve) => setTimeout(resolve, 0));
     };
 
-    recorder.onstop = () => {
-      cleanup();
-      if (cancelled && !finishingEarly) return;
-      const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
-      onComplete(blob, ext);
-    };
+    let elapsedTime = 0;
+    for (let i = 0; i < segments.length; i++) {
+      if (cancelled) return controller;
 
-    renderSlideToCanvas(ctx, 0, images);
-    recorder.start(250);
-    await audioCtx.resume();
-    await audioEl.play();
+      const seg = segments[i];
+      let frameIndex = frameIndexByKey.get(seg.dedupeKey);
 
-    const tick = () => {
-      if (cancelled || finishingEarly || !audioEl) return;
-      const t = audioEl.currentTime;
-      renderSlideToCanvas(ctx, t, images);
-      const { slideIndex } = computeSyncedState(t);
-      onProgress({
-        percent: Math.min(100, (t / duration) * 100),
-        currentTime: t,
-        duration,
-        slideTitle: SLIDES[slideIndex].shortTitle,
-        slideIndex: slideIndex + 1,
-        totalSlides: SLIDES.length,
+      if (frameIndex === undefined) {
+        frameIndex = nextFrameIndex++;
+        frameIndexByKey.set(seg.dedupeKey, frameIndex);
+
+        ctx.setTransform(EXPORT_SCALE, 0, 0, EXPORT_SCALE, 0, 0);
+        renderSlideToCanvas(ctx, seg.sampleTime, images, {
+          slideIndex: seg.slideIndex,
+          cueIndex: seg.cueIndex,
+          settled: seg.settled,
+          barTime: seg.barTime,
+        });
+
+        // High-quality JPEG (0.94) keeps typography sharp & uniform while speeding up animated batch upload
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
+        pendingBatch.push({ index: frameIndex, dataUrl });
+
+        if (pendingBatch.length >= BATCH_SIZE) {
+          await flushBatch();
+        }
+      }
+
+      serverSegments.push({
+        frameIndex,
+        durationSec: seg.durationSec,
+        ext: 'jpg',
       });
 
-      if (audioEl.ended) {
-        if (recorder && recorder.state !== 'inactive') {
-          recorder.stop();
-        }
-        return;
+      elapsedTime += seg.durationSec;
+      const ratio = (i + 1) / segments.length;
+      if (i % 6 === 0 || i === segments.length - 1) {
+        onProgress({
+          percent: 6 + ratio * 70, // 6% -> 76%
+          currentTime: Math.min(totalDuration, elapsedTime),
+          duration: totalDuration,
+          slideTitle: SLIDES[seg.slideIndex].shortTitle,
+          slideIndex: seg.slideIndex + 1,
+          totalSlides: SLIDES.length,
+          phaseLabel: `تصيير الحركات والشريحة ${toArabicDigits(seg.slideIndex + 1)} من ${toArabicDigits(SLIDES.length)} بدقة 1080p`,
+        });
       }
-      rafId = requestAnimationFrame(tick);
-    };
+    }
 
-    rafId = requestAnimationFrame(tick);
+    await flushBatch();
+
+    if (cancelled) return controller;
+
+    // Encode final broadcast-quality H.264/AAC MP4 with exact audio sync
+    onProgress({
+      percent: 82,
+      currentTime: totalDuration,
+      duration: totalDuration,
+      slideTitle: SLIDES[SLIDES.length - 1].shortTitle,
+      slideIndex: SLIDES.length,
+      totalSlides: SLIDES.length,
+      phaseLabel: MASTER_AUDIO_URL
+        ? 'دمج الصوت وتصدير فيديو MP4 بأعلى جودة...'
+        : 'تصدير فيديو MP4 بأعلى جودة...',
+    });
+
+    activeAbort = new AbortController();
+    const finishRes = await fetch('/api/export-video/finish', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jobId,
+        audioUrl: MASTER_AUDIO_URL || undefined,
+        segments: serverSegments,
+      }),
+      signal: activeAbort.signal,
+    });
+
+    if (!finishRes.ok) {
+      let msg = 'تعذّر تجميع الفيديو النهائي.';
+      try {
+        const errJson = (await finishRes.json()) as { error?: string };
+        if (errJson.error) msg = errJson.error;
+      } catch {
+        // Ignore parse error
+      }
+      throw new Error(msg);
+    }
+
+    onProgress({
+      percent: 96,
+      currentTime: totalDuration,
+      duration: totalDuration,
+      slideTitle: SLIDES[SLIDES.length - 1].shortTitle,
+      slideIndex: SLIDES.length,
+      totalSlides: SLIDES.length,
+      phaseLabel: 'جاري حفظ الملف النهائي...',
+    });
+
+    const blob = await finishRes.blob();
+    activeJobId = null;
+
+    if (cancelled) return controller;
+
+    onProgress({
+      percent: 100,
+      currentTime: totalDuration,
+      duration: totalDuration,
+      slideTitle: SLIDES[SLIDES.length - 1].shortTitle,
+      slideIndex: SLIDES.length,
+      totalSlides: SLIDES.length,
+      phaseLabel: 'اكتمل التصدير بنجاح',
+    });
+
+    onComplete(blob, 'mp4');
   } catch (err) {
-    cleanup();
+    if (activeJobId) {
+      cancelServerJob(activeJobId);
+      activeJobId = null;
+    }
+    if (cancelled) return controller;
     onError(err instanceof Error ? err.message : 'حدث خطأ أثناء تصدير الفيديو.');
   }
 

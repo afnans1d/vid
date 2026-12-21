@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { CheckCircle2, Download, Film, Music, Square, X } from 'lucide-react';
-import { MASTER_AUDIO_URL, toArabicDigits } from '../data/slides';
+import { CheckCircle2, Download, Film, X } from 'lucide-react';
+import { toArabicDigits } from '../data/slides';
 import {
   ExportController,
   ExportProgress,
@@ -25,10 +25,11 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({ onClose }) => {
   const [progress, setProgress] = useState<ExportProgress>({
     percent: 0,
     currentTime: 0,
-    duration: 279,
+    duration: 282,
     slideTitle: 'برنامج ميراث النسائي',
     slideIndex: 1,
     totalSlides: 11,
+    phaseLabel: 'جاري التجهيز...',
   });
   const [errorMsg, setErrorMsg] = useState('');
   const controllerRef = useRef<ExportController | null>(null);
@@ -38,15 +39,6 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({ onClose }) => {
       controllerRef.current?.cancel();
     };
   }, []);
-
-  const handleAudioDownload = () => {
-    const a = document.createElement('a');
-    a.href = MASTER_AUDIO_URL;
-    a.download = 'برنامج-ميراث-النسائي.wav';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  };
 
   const handleVideoExport = async () => {
     setErrorMsg('');
@@ -64,10 +56,6 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({ onClose }) => {
     );
   };
 
-  const handleFinishEarly = () => {
-    controllerRef.current?.finishEarly();
-  };
-
   const handleClose = () => {
     if (status === 'recording') {
       controllerRef.current?.cancel();
@@ -80,7 +68,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({ onClose }) => {
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#26170B]/40 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label="تنزيل المقطع"
+      aria-label="حفظ المقطع"
       onClick={(e) => {
         if (e.target === e.currentTarget && status !== 'recording') handleClose();
       }}
@@ -95,10 +83,10 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({ onClose }) => {
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
             <h3 className="font-display text-2xl font-bold text-[#3B2614]">
-              تنزيل المقطع
+              حفظ المقطع
             </h3>
             <p className="text-xs sm:text-sm text-[#5A3E28]">
-              اختر تنزيل الفيديو كاملاً مع الصوت أو الملف الصوتي فقط
+              تصدير سريع لجميع الشرائح الـ ١١ بصيغة MP4 وبجودة Full HD 1080p
             </p>
           </div>
           <button
@@ -112,11 +100,9 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({ onClose }) => {
         </div>
 
         {status === 'recording' ? (
-          <div className="rounded-[22px] bg-white/80 border border-[#A84452]/25 p-5 space-y-4">
+          <div className="rounded-[22px] bg-white/85 border border-[#A84452]/25 p-5 space-y-4">
             <div className="flex items-center justify-between gap-2 text-sm font-bold text-[#3B2614]">
-              <span className="truncate">
-                الشريحة {toArabicDigits(progress.slideIndex)} من {toArabicDigits(progress.totalSlides)} — {progress.slideTitle}
-              </span>
+              <span className="truncate">{progress.phaseLabel}</span>
               <span className="text-[#A84452] tabular-nums shrink-0">
                 {toArabicDigits(Math.round(progress.percent))}٪
               </span>
@@ -124,40 +110,30 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({ onClose }) => {
 
             <div className="h-3 w-full rounded-full bg-[#3B2614]/10 overflow-hidden">
               <div
-                className="h-full rounded-full bg-gradient-to-l from-[#3B2614] via-[#7E2C38] to-[#A84452] transition-[width] duration-150"
+                className="h-full rounded-full bg-gradient-to-l from-[#3B2614] via-[#7E2C38] to-[#A84452] transition-[width] duration-200"
                 style={{ width: `${progress.percent}%` }}
               />
             </div>
 
             <div className="flex items-center justify-between text-xs text-[#5A3E28] tabular-nums">
               <span>{formatTime(progress.currentTime)} / {formatTime(progress.duration)}</span>
-              <span>جاري التصدير بجودة HD</span>
+              <span>MP4 • 1080p Full HD</span>
             </div>
 
-            <div className="flex items-center gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={handleFinishEarly}
-                className="flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#3B2614] hover:bg-[#26170B] text-[#FBF7F0] px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
-              >
-                <Square className="w-3.5 h-3.5" />
-                <span>إنهاء وحفظ الآن</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleClose}
-                className="rounded-2xl bg-[#3B2614]/10 hover:bg-[#3B2614]/18 text-[#3B2614] px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
-              >
-                إلغاء
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleClose}
+              className="w-full rounded-2xl bg-[#3B2614]/10 hover:bg-[#3B2614]/18 text-[#3B2614] px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
+            >
+              إلغاء التصدير
+            </button>
           </div>
         ) : (
           <div className="space-y-3">
             {status === 'done' && (
               <div className="flex items-center gap-2.5 rounded-2xl bg-[#3B2614]/8 px-4 py-3 text-sm font-semibold text-[#3B2614]">
                 <CheckCircle2 className="w-5 h-5 text-[#A84452] shrink-0" />
-                <span>تم تجهيز وتنزيل ملف الفيديو بنجاح.</span>
+                <span>تم تجهيز وتنزيل ملف الفيديو MP4 بنجاح بجودة Full HD.</span>
               </div>
             )}
 
@@ -170,43 +146,22 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({ onClose }) => {
             <button
               type="button"
               onClick={handleVideoExport}
-              className="w-full rounded-[22px] p-4 bg-gradient-to-br from-[#3B2614] to-[#26170B] hover:from-[#4A301A] hover:to-[#26170B] text-[#FBF7F0] flex items-center justify-between gap-4 shadow-md transition-transform hover:scale-[1.01] cursor-pointer text-right"
+              className="w-full rounded-[22px] p-4 sm:p-5 bg-gradient-to-br from-[#3B2614] to-[#26170B] hover:from-[#4A301A] hover:to-[#26170B] text-[#FBF7F0] flex items-center justify-between gap-4 shadow-md transition-transform hover:scale-[1.01] cursor-pointer text-right"
             >
               <div className="flex items-center gap-3.5">
-                <span className="w-11 h-11 rounded-2xl bg-white/12 flex items-center justify-center shrink-0">
+                <span className="w-12 h-12 rounded-2xl bg-white/12 flex items-center justify-center shrink-0">
                   <Film className="w-5 h-5 text-[#E9C8CD]" />
                 </span>
                 <div>
-                  <div className="text-sm sm:text-base font-bold">
-                    تنزيل الفيديو مع الصوت
+                  <div className="text-base font-bold">
+                    حفظ المقطع بأعلى جودة (MP4)
                   </div>
                   <div className="text-xs text-[#E9C8CD]/85 mt-0.5">
-                    تصوير جميع الشرائح بدقة HD مع الصوت المتزامن
+                    1080p Full HD • جميع الشرائح متزامنة • تصدير سريع
                   </div>
                 </div>
               </div>
               <Download className="w-5 h-5 text-[#E9C8CD] shrink-0" />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleAudioDownload}
-              className="w-full rounded-[22px] p-4 ios-glass-card hover:bg-white/95 text-[#3B2614] flex items-center justify-between gap-4 transition-all hover:scale-[1.01] cursor-pointer text-right"
-            >
-              <div className="flex items-center gap-3.5">
-                <span className="w-11 h-11 rounded-2xl bg-[#A84452]/12 flex items-center justify-center shrink-0">
-                  <Music className="w-5 h-5 text-[#A84452]" />
-                </span>
-                <div>
-                  <div className="text-sm sm:text-base font-bold">
-                    تنزيل الصوت فقط (WAV)
-                  </div>
-                  <div className="text-xs text-[#5A3E28] mt-0.5">
-                    تحميل فوري بجودة الصوت الأصلية الكاملة
-                  </div>
-                </div>
-              </div>
-              <Download className="w-5 h-5 text-[#A84452] shrink-0" />
             </button>
           </div>
         )}

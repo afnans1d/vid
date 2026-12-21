@@ -6,7 +6,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Pause, RotateCcw } from 'lucide-react';
-import { ASSETS, MASTER_AUDIO_URL, SLIDES } from './data/slides';
+import { ASSETS, MASTER_AUDIO_URL, SLIDES, TOTAL_PRESENTATION_DURATION_SEC } from './data/slides';
 import { DownloadModal } from './components/DownloadModal';
 import {
   Slide1Cover,
@@ -54,6 +54,8 @@ export default function App() {
   const [holdIndicator, setHoldIndicator] = useState<{ x: number; y: number } | null>(null);
 
   const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const timelineTimeRef = useRef(0);
+  const hasAudio = Boolean(MASTER_AUDIO_URL);
   const touchStartX = useRef<number | null>(null);
   const currentIndexRef = useRef(0);
   const preloadedImagesRef = useRef<HTMLImageElement[]>([]);
@@ -80,15 +82,13 @@ export default function App() {
 
   const currentSlide = SLIDES[currentIndex];
 
-  // Frame-accurate real-time synchronization driven directly by audio.currentTime
+  // Frame-accurate synchronization driven by audio.currentTime or silent timeline clock
   useEffect(() => {
-    const audio = audioElRef.current;
-    if (!audio || !hasStarted || !isPlaying) return;
+    if (!hasStarted || !isPlaying) return;
 
-    let rafId = 0;
-
-    const syncFromAudio = () => {
-      const { slideIndex, cueIndex: nextCue } = computeSyncedState(audio.currentTime);
+    const applySyncedTime = (t: number) => {
+      timelineTimeRef.current = t;
+      const { slideIndex, cueIndex: nextCue } = computeSyncedState(t);
 
       if (slideIndex !== currentIndexRef.current) {
         setDirection(slideIndex >= currentIndexRef.current ? 1 : -1);
@@ -97,12 +97,8 @@ export default function App() {
       }
 
       setCueIndex(nextCue);
-      if (slideIndex === 7) {
-        setSlideAudioTime(audio.currentTime);
-      }
-
-      if (!audio.paused && !audio.ended) {
-        rafId = window.requestAnimationFrame(syncFromAudio);
+      if (slideIndex === 3 || slideIndex === 7) {
+        setSlideAudioTime(t);
       }
     };
 
@@ -113,16 +109,44 @@ export default function App() {
       setCueIndex(SLIDES[SLIDES.length - 1].cues.length - 1);
     };
 
-    rafId = window.requestAnimationFrame(syncFromAudio);
-    audio.addEventListener('timeupdate', syncFromAudio);
-    audio.addEventListener('ended', handleEnded);
+    let rafId = 0;
 
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      audio.removeEventListener('timeupdate', syncFromAudio);
-      audio.removeEventListener('ended', handleEnded);
+    if (hasAudio && audioElRef.current) {
+      const audio = audioElRef.current;
+      const syncFromAudio = () => {
+        applySyncedTime(audio.currentTime);
+        if (!audio.paused && !audio.ended) {
+          rafId = window.requestAnimationFrame(syncFromAudio);
+        }
+      };
+
+      rafId = window.requestAnimationFrame(syncFromAudio);
+      audio.addEventListener('timeupdate', syncFromAudio);
+      audio.addEventListener('ended', handleEnded);
+
+      return () => {
+        window.cancelAnimationFrame(rafId);
+        audio.removeEventListener('timeupdate', syncFromAudio);
+        audio.removeEventListener('ended', handleEnded);
+      };
+    }
+
+    const startWall = performance.now();
+    const startTimeline = timelineTimeRef.current;
+    const tick = (now: number) => {
+      const nextTime = startTimeline + (now - startWall) / 1000;
+      if (nextTime >= TOTAL_PRESENTATION_DURATION_SEC) {
+        applySyncedTime(TOTAL_PRESENTATION_DURATION_SEC);
+        handleEnded();
+        return;
+      }
+      applySyncedTime(nextTime);
+      rafId = window.requestAnimationFrame(tick);
     };
-  }, [hasStarted, isPlaying]);
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [hasAudio, hasStarted, isPlaying]);
 
   const startPresentation = useCallback(() => {
     const audio = audioElRef.current;
@@ -130,15 +154,17 @@ export default function App() {
     setHasStarted(true);
     setDirection(-1);
     currentIndexRef.current = 0;
+    timelineTimeRef.current = 0;
     setCurrentIndex(0);
     setCueIndex(0);
+    setSlideAudioTime(0);
     setIsPlaying(true);
 
-    if (audio) {
+    if (hasAudio && audio) {
       audio.currentTime = 0;
       audio.play().catch(() => {});
     }
-  }, []);
+  }, [hasAudio]);
 
   const goToSlide = useCallback(
     (nextIdx: number) => {
@@ -148,18 +174,19 @@ export default function App() {
       setHasStarted(true);
       setDirection(nextIdx >= currentIndexRef.current ? 1 : -1);
       currentIndexRef.current = nextIdx;
+      timelineTimeRef.current = targetSlide.transitionAtSec;
       setCurrentIndex(nextIdx);
       setCueIndex(targetSlide.transitionAtSec === targetSlide.startSec ? 0 : -1);
       setSlideAudioTime(targetSlide.transitionAtSec);
+      setIsPlaying(true);
 
       const audio = audioElRef.current;
-      if (audio) {
+      if (hasAudio && audio) {
         audio.currentTime = targetSlide.transitionAtSec;
-        setIsPlaying(true);
         audio.play().catch(() => {});
       }
     },
-    []
+    [hasAudio]
   );
 
   const handleNext = useCallback(() => {
@@ -177,25 +204,23 @@ export default function App() {
     }
 
     const audio = audioElRef.current;
-    if (!audio) return;
-
     if (isPlaying) {
-      audio.pause();
+      if (hasAudio && audio) audio.pause();
       setIsPlaying(false);
     } else {
-      audio.play().catch(() => {});
+      if (hasAudio && audio) audio.play().catch(() => {});
       setIsPlaying(true);
     }
-  }, [hasStarted, hasEnded, isPlaying, startPresentation]);
+  }, [hasAudio, hasStarted, hasEnded, isPlaying, startPresentation]);
 
   const openDownloadModal = useCallback(() => {
     const audio = audioElRef.current;
-    if (audio && !audio.paused) {
+    if (hasAudio && audio && !audio.paused) {
       audio.pause();
-      setIsPlaying(false);
     }
+    setIsPlaying(false);
     setShowDownload(true);
-  }, []);
+  }, [hasAudio]);
 
   // Keyboard shortcuts (capture phase prevents focused buttons from intercepting Space)
   useEffect(() => {
@@ -301,7 +326,7 @@ export default function App() {
       case 3:
         return <Slide2Numbers cueIndex={activeCue} />;
       case 4:
-        return <Slide3Vision cueIndex={activeCue} />;
+        return <Slide3Vision cueIndex={activeCue} audioTime={slideAudioTime} />;
       case 5:
         return <Slide4Tracks cueIndex={activeCue} />;
       case 6:
@@ -324,9 +349,9 @@ export default function App() {
   const slideVariants = {
     enter: (dir: number) => ({
       opacity: 0,
-      scale: 0.97,
-      x: dir > 0 ? -28 : 28,
-      filter: 'blur(8px)',
+      scale: 0.985,
+      x: dir > 0 ? -18 : 18,
+      filter: 'blur(4px)',
     }),
     center: {
       opacity: 1,
@@ -334,8 +359,8 @@ export default function App() {
       x: 0,
       filter: 'blur(0px)',
       transition: {
-        duration: 0.28,
-        ease: [0.16, 1, 0.3, 1] as const,
+        duration: 0.9,
+        ease: [0.22, 1, 0.36, 1] as const,
       },
       transitionEnd: {
         filter: 'none',
@@ -343,12 +368,12 @@ export default function App() {
     },
     exit: (dir: number) => ({
       opacity: 0,
-      scale: 1.02,
-      x: dir > 0 ? 28 : -28,
-      filter: 'blur(8px)',
+      scale: 1.01,
+      x: dir > 0 ? 18 : -18,
+      filter: 'blur(4px)',
       transition: {
-        duration: 0.16,
-        ease: [0.4, 0, 1, 1] as const,
+        duration: 0.5,
+        ease: [0.4, 0, 0.6, 1] as const,
       },
     }),
   };
@@ -359,8 +384,7 @@ export default function App() {
       onTouchEnd={onTouchEnd}
       className="relative h-screen w-screen overflow-hidden bg-[#F7F1E7] select-none flex items-center justify-center"
     >
-      {/* Master Human Voiceover Track Synced Frame-by-Frame */}
-      <audio ref={audioElRef} src={MASTER_AUDIO_URL} preload="auto" />
+      {hasAudio && <audio ref={audioElRef} src={MASTER_AUDIO_URL} preload="auto" />}
 
       {/* Dynamic Painterly Video Backdrop */}
       <AnimatePresence mode="sync">
@@ -369,7 +393,7 @@ export default function App() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 1.2, ease: 'easeInOut' }}
+          transition={{ duration: 2.0, ease: 'easeInOut' }}
           className="absolute inset-0 pointer-events-none overflow-hidden"
         >
           <img

@@ -10,7 +10,7 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
-import { ASSETS, MIRATH_COLORS, toArabicDigits } from '../data/slides';
+import { ASSETS, MIRATH_COLORS, computeSlide8Progress, computeVisionPillarProgress, toArabicDigits } from '../data/slides';
 import {
   AnimatedCircularGauge,
   AnimatedDonutChart,
@@ -24,9 +24,9 @@ interface SlideViewProps {
 }
 
 const cueMotion = {
-  initial: { opacity: 0, y: 14 },
+  initial: { opacity: 0, y: 10 },
   animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.65, ease: [0.16, 1, 0.3, 1] as const },
+  transition: { duration: 1.15, ease: [0.22, 1, 0.36, 1] as const },
 };
 
 /* ============================================================================
@@ -108,9 +108,9 @@ export const Slide2Date: React.FC<SlideViewProps> = ({ cueIndex }) => {
 
       {/* Single Iconic Calendar Leaf — Generous Whitespace, Zero Repetition */}
       <motion.div
-        initial={{ opacity: 0, y: 20, scale: 0.96 }}
+        initial={{ opacity: 0, y: 16, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 1.15, ease: [0.22, 1, 0.36, 1] }}
         className="relative w-full max-w-[400px] sm:max-w-[430px] my-auto rounded-[36px] bg-white/95 border border-[#3B2614]/12 shadow-[0_30px_60px_-20px_rgba(59,38,20,0.25)] overflow-hidden"
       >
         {/* Subtle Calendar Binder Rings */}
@@ -135,17 +135,17 @@ export const Slide2Date: React.FC<SlideViewProps> = ({ cueIndex }) => {
         {/* Hero Day Number */}
         <div className="px-8 py-9 sm:py-11 flex flex-col items-center justify-center text-center gap-4">
           <div className="font-display text-[108px] sm:text-[132px] font-bold leading-none text-[#A84452] tabular-nums">
-            <AnimatedNumber value={9} duration={1100} />
+            <AnimatedNumber value={9} duration={1900} />
           </div>
 
           <div className="h-[1px] w-28 bg-[#3B2614]/12" />
 
           <div
-            className={`font-display text-3xl sm:text-4xl font-bold tabular-nums transition-colors duration-500 ${
+            className={`font-display text-3xl sm:text-4xl font-bold tabular-nums transition-colors duration-700 ${
               cueIndex >= 2 ? 'text-[#3B2614]' : 'text-[#3B2614]/60'
             }`}
           >
-            {cueIndex >= 2 ? <AnimatedNumber value={1448} duration={1200} /> : '١٤٤٨'}{' '}
+            {cueIndex >= 2 ? <AnimatedNumber value={1448} duration={1900} /> : '١٤٤٨'}{' '}
             <span className="text-xl sm:text-2xl text-[#A84452]">هـ</span>
           </div>
 
@@ -215,7 +215,7 @@ export const Slide2Numbers: React.FC<SlideViewProps> = ({ cueIndex }) => {
    SLIDE 3 — PROGRAM VISION
    Cues: 0 = title, 1 = lead, 2 = pillar 1, 3 = pillar 2, 4 = pillar 3
    ============================================================================ */
-export const Slide3Vision: React.FC<SlideViewProps> = ({ cueIndex }) => {
+export const Slide3Vision: React.FC<SlideViewProps> = ({ cueIndex, audioTime = 0 }) => {
   const pillars = [
     {
       num: '٠١',
@@ -286,13 +286,19 @@ export const Slide3Vision: React.FC<SlideViewProps> = ({ cueIndex }) => {
                 </p>
               </div>
 
-              <div className="h-1 w-full rounded-full bg-[#3B2614]/10 overflow-hidden">
-                <motion.div
-                  className="h-full rounded-full"
-                  style={{ backgroundColor: pillar.accent }}
-                  initial={{ width: '0%' }}
-                  animate={{ width: '100%' }}
-                  transition={{ duration: 1.4, ease: [0.16, 1, 0.3, 1] }}
+              <div className="h-1.5 w-full rounded-full bg-[#3B2614]/10 overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-[width] duration-100 ease-linear"
+                  style={{
+                    backgroundColor: pillar.accent,
+                    width: `${
+                      cueIndex > pillar.cue
+                        ? 100
+                        : cueIndex === pillar.cue
+                        ? computeVisionPillarProgress(audioTime, pillar.cue)
+                        : 0
+                    }%`,
+                  }}
                 />
               </div>
             </motion.div>
@@ -340,7 +346,7 @@ export const Slide4Tracks: React.FC<SlideViewProps> = ({ cueIndex }) => {
               ? { opacity: 1, y: 0, scale: 1 }
               : { opacity: 0, y: 12, scale: 0.96 }
           }
-          transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 1.05, ease: [0.22, 1, 0.36, 1] }}
           aria-hidden={cueIndex < 2}
           className={`rounded-[28px] p-5 sm:p-6 flex items-center gap-5 sm:gap-6 transition-all duration-300 ${
             cueIndex < 2 ? 'pointer-events-none select-none' : ''
@@ -381,7 +387,7 @@ export const Slide4Tracks: React.FC<SlideViewProps> = ({ cueIndex }) => {
               ? { opacity: 1, y: 0, scale: 1 }
               : { opacity: 0, y: 12, scale: 0.96 }
           }
-          transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 1.05, ease: [0.22, 1, 0.36, 1] }}
           aria-hidden={cueIndex < 3}
           className={`rounded-[28px] p-5 sm:p-6 flex items-center gap-5 sm:gap-6 transition-all duration-300 ${
             cueIndex < 3 ? 'pointer-events-none select-none' : ''
@@ -541,8 +547,8 @@ export const Slide5Mechanism: React.FC<SlideViewProps> = ({ cueIndex }) => {
                         key={step.title}
                         initial={{ opacity: 0, x: -14 }}
                         animate={{ opacity: 1, x: 0 }}
-                        transition={{ duration: 0.78, ease: [0.16, 1, 0.3, 1] }}
-                        className={`w-full text-right rounded-2xl p-3.5 sm:p-4 transition-all duration-700 border ${
+                        transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
+                        className={`w-full text-right rounded-2xl p-3.5 sm:p-4 transition-all duration-1000 border ${
                           isCurrentlySpoken
                             ? 'bg-white border-[#A84452] shadow-[0_12px_28px_-8px_rgba(168,68,82,0.28)] scale-[1.02]'
                             : 'ios-glass-card border-[#3B2614]/12'
@@ -688,20 +694,8 @@ export const Slide6Activities: React.FC<SlideViewProps> = ({ cueIndex }) => {
    SLIDE 7 — PROGRAM PATH, EXAMS & CERTIFICATION
    Cues: 0 = title, 1 = study/review/link times card, 2 = exams, 3 = certificate
    ============================================================================ */
-function computeSlide7Progress(t: number): number {
-  const lerp = (a: number, b: number, t0: number, t1: number) =>
-    a + (b - a) * Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
-
-  if (t <= 132.7) return 0;
-  if (t < 137.49) return lerp(0, 28, 132.7, 137.49);
-  if (t < 145.04) return lerp(28, 56, 137.49, 145.04);
-  if (t < 154.58) return lerp(56, 78, 145.04, 154.58);
-  if (t < 162.4) return lerp(78, 100, 154.58, 162.4);
-  return 100;
-}
-
 export const Slide7Exams: React.FC<SlideViewProps> = ({ cueIndex, audioTime = 0 }) => {
-  const barPercent = cueIndex >= 1 ? computeSlide7Progress(audioTime) : 0;
+  const barPercent = cueIndex >= 1 ? computeSlide8Progress(audioTime) : 0;
   return (
     <div className="flex flex-col justify-between h-full w-full gap-5 py-2 overflow-hidden">
       <div className="text-center space-y-3 max-w-3xl mx-auto shrink-0">
@@ -987,11 +981,11 @@ export const Slide8Statistics: React.FC<SlideViewProps> = ({ cueIndex }) => {
                         strokeDasharray={circ}
                         initial={{ strokeDashoffset: circ }}
                         animate={{ strokeDashoffset: offset }}
-                        transition={{ duration: 1.75, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                        transition={{ duration: 2.3, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
                       />
                     </svg>
                     <span className="absolute text-sm font-bold text-[#3B2614] tabular-nums">
-                      <AnimatedNumber value={seg.value} duration={1600} />
+                      <AnimatedNumber value={seg.value} duration={2200} />
                     </span>
                   </div>
                 </div>
@@ -1054,7 +1048,7 @@ export const Slide9Totals: React.FC<SlideViewProps> = ({ cueIndex }) => {
           </div>
 
           <div className="font-display text-6xl sm:text-7xl lg:text-[78px] font-bold leading-none text-[#3B2614] tracking-tight tabular-nums">
-            <AnimatedNumber value={savedPages} duration={1800} />
+            <AnimatedNumber value={savedPages} duration={2400} />
           </div>
 
           <div className="h-[2px] w-20 bg-[#3B2614]/25 rounded-full" />
@@ -1107,7 +1101,7 @@ export const Slide9Totals: React.FC<SlideViewProps> = ({ cueIndex }) => {
                 strokeDashoffset={savedStartOffset}
                 initial={{ strokeDasharray: `0 ${circ}` }}
                 animate={{ strokeDasharray: `${savedArc} ${circ}` }}
-                transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1] }}
+                transition={{ duration: 2.3, ease: [0.22, 1, 0.36, 1] }}
               />
               {/* Rose Arc — Review (81%) */}
               <motion.circle
@@ -1123,7 +1117,7 @@ export const Slide9Totals: React.FC<SlideViewProps> = ({ cueIndex }) => {
                 animate={{
                   strokeDasharray: cueIndex >= 1 ? `${reviewArc} ${circ}` : `0 ${circ}`,
                 }}
-                transition={{ duration: 1.8, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+                transition={{ duration: 2.8, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
               />
             </svg>
 
@@ -1134,9 +1128,9 @@ export const Slide9Totals: React.FC<SlideViewProps> = ({ cueIndex }) => {
               </span>
               <span className="font-display text-4xl sm:text-[44px] font-bold leading-none text-[#3B2614] tabular-nums">
                 {cueIndex >= 1 ? (
-                  <AnimatedNumber value={grandTotal} duration={1900} />
+                  <AnimatedNumber value={grandTotal} duration={2600} />
                 ) : (
-                  <AnimatedNumber value={savedPages} duration={1600} />
+                  <AnimatedNumber value={savedPages} duration={2200} />
                 )}
               </span>
             </div>
@@ -1149,9 +1143,9 @@ export const Slide9Totals: React.FC<SlideViewProps> = ({ cueIndex }) => {
           animate={
             cueIndex >= 1
               ? { opacity: 1, x: 0, filter: 'blur(0px)' }
-              : { opacity: 0.18, x: -16, filter: 'blur(3px)' }
+              : { opacity: 0.18, x: -14, filter: 'blur(3px)' }
           }
-          transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 1.25, ease: [0.22, 1, 0.36, 1] }}
           className="md:col-span-4 flex flex-col items-center md:items-end text-center md:text-left gap-2.5"
         >
           <div className="inline-flex items-center gap-2.5 text-base sm:text-lg font-bold text-[#7E2C38]">
@@ -1161,7 +1155,7 @@ export const Slide9Totals: React.FC<SlideViewProps> = ({ cueIndex }) => {
 
           <div className="font-display text-6xl sm:text-7xl lg:text-[78px] font-bold leading-none text-[#7E2C38] tracking-tight tabular-nums">
             {cueIndex >= 1 ? (
-              <AnimatedNumber value={reviewPages} duration={1900} />
+              <AnimatedNumber value={reviewPages} duration={2600} />
             ) : (
               toArabicDigits(0)
             )}
@@ -1179,7 +1173,7 @@ export const Slide9Totals: React.FC<SlideViewProps> = ({ cueIndex }) => {
       <motion.p
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.8, delay: 0.2 }}
+        transition={{ duration: 1.3, delay: 0.25 }}
         className="font-editorial text-base sm:text-xl font-medium text-[#7D614D] shrink-0 pb-1"
       >
         بحمد الله وفضله وتوفيقه
@@ -1229,7 +1223,7 @@ export const Slide10Closing: React.FC<SlideViewProps> = ({ cueIndex }) => {
           referrerPolicy="no-referrer"
           initial={{ opacity: 0, scale: 0.9, y: -8 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
           className="h-14 sm:h-16 w-auto object-contain p-1.5 shrink-0"
         />
 
@@ -1238,9 +1232,9 @@ export const Slide10Closing: React.FC<SlideViewProps> = ({ cueIndex }) => {
           animate={
             cueIndex >= 0
               ? { opacity: 1, filter: 'blur(0px)', y: 0 }
-              : { opacity: 0, filter: 'blur(8px)', y: 6 }
+              : { opacity: 0, filter: 'blur(6px)', y: 5 }
           }
-          transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 1.05, ease: [0.22, 1, 0.36, 1] }}
           aria-hidden={cueIndex < 0}
           className="font-display text-2xl sm:text-4xl font-bold text-[#A84452] leading-[1.5]"
         >
@@ -1284,8 +1278,8 @@ export const Slide10Closing: React.FC<SlideViewProps> = ({ cueIndex }) => {
                       y: 8,
                     }
               }
-              transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
-              className={`font-editorial text-balance transition-colors duration-300 ${styleClasses}`}
+              transition={{ duration: 1.35, ease: [0.22, 1, 0.36, 1] }}
+              className={`font-editorial text-balance transition-colors duration-700 ${styleClasses}`}
             >
               {item.text}
             </motion.p>
