@@ -7,8 +7,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Pause, RotateCcw } from 'lucide-react';
 import { ASSETS, MASTER_AUDIO_URL, SLIDES } from './data/slides';
+import { DownloadModal } from './components/DownloadModal';
 import {
   Slide1Cover,
+  Slide2Date,
   Slide2Numbers,
   Slide3Vision,
   Slide4Tracks,
@@ -16,7 +18,8 @@ import {
   Slide6Activities,
   Slide7Exams,
   Slide8Statistics,
-  Slide9Closing,
+  Slide9Totals,
+  Slide10Closing,
 } from './components/SlideViews';
 
 function computeSyncedState(t: number): { slideIndex: number; cueIndex: number } {
@@ -47,11 +50,15 @@ export default function App() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [hasEnded, setHasEnded] = useState(false);
   const [slideAudioTime, setSlideAudioTime] = useState(0);
+  const [showDownload, setShowDownload] = useState(false);
+  const [holdIndicator, setHoldIndicator] = useState<{ x: number; y: number } | null>(null);
 
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const touchStartX = useRef<number | null>(null);
   const currentIndexRef = useRef(0);
   const preloadedImagesRef = useRef<HTMLImageElement[]>([]);
+  const longPressTimerRef = useRef<number | null>(null);
+  const holdStartPosRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     currentIndexRef.current = currentIndex;
@@ -90,7 +97,7 @@ export default function App() {
       }
 
       setCueIndex(nextCue);
-      if (slideIndex === 6) {
+      if (slideIndex === 7) {
         setSlideAudioTime(audio.currentTime);
       }
 
@@ -181,9 +188,25 @@ export default function App() {
     }
   }, [hasStarted, hasEnded, isPlaying, startPresentation]);
 
+  const openDownloadModal = useCallback(() => {
+    const audio = audioElRef.current;
+    if (audio && !audio.paused) {
+      audio.pause();
+      setIsPlaying(false);
+    }
+    setShowDownload(true);
+  }, []);
+
   // Keyboard shortcuts (capture phase prevents focused buttons from intercepting Space)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (showDownload) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setShowDownload(false);
+        }
+        return;
+      }
       if (e.code === 'Space' || e.key === ' ') {
         e.preventDefault();
         e.stopPropagation();
@@ -201,13 +224,65 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown, { capture: true });
     return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
-  }, [handleNext, handlePrev, handleTogglePlay, startPresentation]);
+  }, [handleNext, handlePrev, handleTogglePlay, startPresentation, showDownload]);
+
+  const cancelLongPress = useCallback(() => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    holdStartPosRef.current = null;
+    setHoldIndicator(null);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (longPressTimerRef.current !== null) {
+        window.clearTimeout(longPressTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleFramePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (showDownload) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const target = e.target as HTMLElement;
+      if (target.closest('button')) return;
+
+      cancelLongPress();
+      const rect = e.currentTarget.getBoundingClientRect();
+      holdStartPosRef.current = { x: e.clientX, y: e.clientY };
+      setHoldIndicator({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+
+      longPressTimerRef.current = window.setTimeout(() => {
+        longPressTimerRef.current = null;
+        holdStartPosRef.current = null;
+        setHoldIndicator(null);
+        openDownloadModal();
+      }, 650);
+    },
+    [showDownload, cancelLongPress, openDownloadModal]
+  );
+
+  const handleFramePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!holdStartPosRef.current) return;
+      const dx = e.clientX - holdStartPosRef.current.x;
+      const dy = e.clientY - holdStartPosRef.current.y;
+      if (Math.hypot(dx, dy) > 12) {
+        cancelLongPress();
+      }
+    },
+    [cancelLongPress]
+  );
 
   // Touch swipe handlers
   const onTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
   };
   const onTouchEnd = (e: React.TouchEvent) => {
+    cancelLongPress();
     if (touchStartX.current === null) return;
     const dx = e.changedTouches[0].clientX - touchStartX.current;
     touchStartX.current = null;
@@ -222,21 +297,25 @@ export default function App() {
       case 1:
         return <Slide1Cover cueIndex={activeCue} />;
       case 2:
-        return <Slide2Numbers cueIndex={activeCue} />;
+        return <Slide2Date cueIndex={activeCue} />;
       case 3:
-        return <Slide3Vision cueIndex={activeCue} />;
+        return <Slide2Numbers cueIndex={activeCue} />;
       case 4:
-        return <Slide4Tracks cueIndex={activeCue} />;
+        return <Slide3Vision cueIndex={activeCue} />;
       case 5:
-        return <Slide5Mechanism cueIndex={activeCue} />;
+        return <Slide4Tracks cueIndex={activeCue} />;
       case 6:
-        return <Slide6Activities cueIndex={activeCue} />;
+        return <Slide5Mechanism cueIndex={activeCue} />;
       case 7:
-        return <Slide7Exams cueIndex={activeCue} audioTime={slideAudioTime} />;
+        return <Slide6Activities cueIndex={activeCue} />;
       case 8:
-        return <Slide8Statistics cueIndex={activeCue} />;
+        return <Slide7Exams cueIndex={activeCue} audioTime={slideAudioTime} />;
       case 9:
-        return <Slide9Closing cueIndex={activeCue} />;
+        return <Slide8Statistics cueIndex={activeCue} />;
+      case 10:
+        return <Slide9Totals cueIndex={activeCue} />;
+      case 11:
+        return <Slide10Closing cueIndex={activeCue} />;
       default:
         return null;
     }
@@ -319,7 +398,15 @@ export default function App() {
           <ChevronRight className="w-5 h-5" />
         </button>
 
-        <div className="relative w-full max-w-[1220px] h-full max-h-[750px] ios-glass-panel rounded-[30px] sm:rounded-[40px] p-6 sm:p-9 md:p-11 overflow-hidden flex flex-col">
+        <div
+          onPointerDown={handleFramePointerDown}
+          onPointerMove={handleFramePointerMove}
+          onPointerUp={cancelLongPress}
+          onPointerCancel={cancelLongPress}
+          onPointerLeave={cancelLongPress}
+          onContextMenu={(e) => e.preventDefault()}
+          className="relative w-full max-w-[1220px] h-full max-h-[750px] ios-glass-panel rounded-[30px] sm:rounded-[40px] p-6 sm:p-9 md:p-11 overflow-hidden flex flex-col"
+        >
           <AnimatePresence mode="wait" custom={direction}>
             <motion.div
               key={currentSlide.id}
@@ -334,6 +421,38 @@ export default function App() {
             </motion.div>
           </AnimatePresence>
 
+          {/* Subtle Long-Press Radial Progress Ring */}
+          {holdIndicator && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute z-40 w-16 h-16 -ml-8 -mt-8 flex items-center justify-center"
+              style={{ left: holdIndicator.x, top: holdIndicator.y }}
+            >
+              <svg viewBox="0 0 64 64" className="w-full h-full -rotate-90 drop-shadow-md">
+                <circle
+                  cx="32"
+                  cy="32"
+                  r="26"
+                  fill="rgba(251, 247, 240, 0.72)"
+                  stroke="rgba(59, 38, 20, 0.14)"
+                  strokeWidth="4"
+                />
+                <motion.circle
+                  cx="32"
+                  cy="32"
+                  r="26"
+                  fill="none"
+                  stroke="#A84452"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                  strokeDasharray={2 * Math.PI * 26}
+                  initial={{ strokeDashoffset: 2 * Math.PI * 26 }}
+                  animate={{ strokeDashoffset: 0 }}
+                  transition={{ duration: 0.65, ease: 'linear' }}
+                />
+              </svg>
+            </div>
+          )}
 
           {/* Subtle Paused Overlay When Stopped via Spacebar */}
           {hasStarted && !hasEnded && !isPlaying && (
@@ -356,13 +475,13 @@ export default function App() {
             </motion.div>
           )}
 
-          {/* Clean Replay Option After Final Slide Audio Finishes */}
+          {/* Clean Replay Option After Final Slide Audio Finishes (Save/Download opens on long-press) */}
           {hasEnded && (
             <motion.div
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.6, duration: 0.6 }}
-              className="absolute top-5 left-5 sm:top-6 sm:left-6 z-30"
+              className="absolute top-5 left-5 sm:top-6 sm:left-6 z-30 flex items-center gap-2.5 flex-wrap"
             >
               <button
                 type="button"
@@ -392,6 +511,10 @@ export default function App() {
           <ChevronLeft className="w-5 h-5" />
         </button>
       </main>
+
+      <AnimatePresence>
+        {showDownload && <DownloadModal onClose={() => setShowDownload(false)} />}
+      </AnimatePresence>
     </div>
   );
 }

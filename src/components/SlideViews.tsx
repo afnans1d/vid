@@ -2,7 +2,6 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import {
   Award,
-  Calendar,
   CheckCircle2,
   Clock,
   Compass,
@@ -32,7 +31,7 @@ const cueMotion = {
 
 /* ============================================================================
    SLIDE 1 — COVER & TRANSPARENT LOGOS (NO BACKGROUND BOXES)
-   Cues: 0 = title, 1 = subtitle, 2 = date
+   Cues: 0 = title, 1 = subtitle
    ============================================================================ */
 export const Slide1Cover: React.FC<SlideViewProps> = ({ cueIndex }) => {
   return (
@@ -59,11 +58,11 @@ export const Slide1Cover: React.FC<SlideViewProps> = ({ cueIndex }) => {
         />
       </motion.div>
 
-      <div className="flex flex-col items-center text-center max-w-3xl mx-auto my-auto space-y-5 sm:space-y-6">
+      <div className="flex flex-col items-center text-center max-w-3xl mx-auto my-auto space-y-6 sm:space-y-8">
         {cueIndex >= 0 && (
           <motion.h1
             {...cueMotion}
-            className="font-display text-4xl sm:text-6xl md:text-[72px] font-bold text-[#3B2614] leading-[1.15] text-balance"
+            className="font-display text-5xl sm:text-6xl md:text-[78px] font-bold text-[#3B2614] leading-[1.15] text-balance"
           >
             برنامج ميراث النسائي
           </motion.h1>
@@ -74,42 +73,93 @@ export const Slide1Cover: React.FC<SlideViewProps> = ({ cueIndex }) => {
             <motion.div
               initial={{ scaleX: 0, opacity: 0 }}
               animate={{ scaleX: 1, opacity: 1 }}
-              transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-              className="h-[2px] w-28 bg-[#A84452] rounded-full"
+              transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+              className="h-[3px] w-32 bg-[#A84452] rounded-full"
             />
             <motion.p
               {...cueMotion}
-              className="font-editorial text-xl sm:text-3xl font-medium text-[#A84452] leading-relaxed text-balance"
+              className="font-editorial text-2xl sm:text-3xl md:text-[34px] font-medium text-[#A84452] leading-relaxed text-balance"
             >
               لحفظ السنة النبوية والمتون العلمية
             </motion.p>
           </>
         )}
-
-        {cueIndex >= 2 && (
-          <motion.div
-            {...cueMotion}
-            className="ios-glass-card rounded-[26px] px-8 sm:px-12 py-5 sm:py-6 mt-4 flex items-center gap-6 text-right"
-          >
-            <div className="w-12 h-12 rounded-2xl bg-[#A84452]/12 text-[#A84452] flex items-center justify-center shrink-0">
-              <Calendar className="w-6 h-6" />
-            </div>
-            <div className="space-y-1">
-              <div className="text-sm sm:text-base font-medium text-[#5A3E28]">
-                ابتدأ البرنامج في يوم
-              </div>
-              <div className="text-xl sm:text-2xl font-bold text-[#3B2614]">
-                ٩-٤ للفصل الدراسي الأول
-              </div>
-              <div className="text-sm sm:text-base font-semibold text-[#A84452]">
-                عام ١٤٤٨ هـ
-              </div>
-            </div>
-          </motion.div>
-        )}
       </div>
 
-      <div className="h-2 shrink-0" aria-hidden="true" />
+      <div className="h-4 shrink-0" aria-hidden="true" />
+    </div>
+  );
+};
+
+/* ============================================================================
+   SLIDE 2 — PROGRAM START DATE (MINIMAL, CLEAN TEAR-OFF CALENDAR)
+   Cues: 0 = day 9 / month 4, 1 = first semester, 2 = year 1448 AH
+   ============================================================================ */
+export const Slide2Date: React.FC<SlideViewProps> = ({ cueIndex }) => {
+  return (
+    <div className="flex flex-col items-center justify-between h-full w-full gap-6 py-3 overflow-hidden">
+      {/* Clean Title */}
+      <motion.div {...cueMotion} className="text-center space-y-3 shrink-0 pt-2">
+        <h2 className="font-display text-3xl sm:text-5xl font-bold text-[#3B2614]">
+          تاريخ بداية البرنامج
+        </h2>
+        <div className="h-[2px] w-20 bg-[#A84452]/55 rounded-full mx-auto" />
+      </motion.div>
+
+      {/* Single Iconic Calendar Leaf — Generous Whitespace, Zero Repetition */}
+      <motion.div
+        initial={{ opacity: 0, y: 20, scale: 0.96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+        className="relative w-full max-w-[400px] sm:max-w-[430px] my-auto rounded-[36px] bg-white/95 border border-[#3B2614]/12 shadow-[0_30px_60px_-20px_rgba(59,38,20,0.25)] overflow-hidden"
+      >
+        {/* Subtle Calendar Binder Rings */}
+        <div
+          className="absolute top-2.5 inset-x-16 flex justify-between pointer-events-none z-10"
+          aria-hidden="true"
+        >
+          <span className="w-3.5 h-3.5 rounded-full bg-[#FBF7F0] shadow-inner border border-[#3B2614]/25" />
+          <span className="w-3.5 h-3.5 rounded-full bg-[#FBF7F0] shadow-inner border border-[#3B2614]/25" />
+        </div>
+
+        {/* Month Header Strip */}
+        <div className="bg-gradient-to-l from-[#3B2614] via-[#5A3424] to-[#7E2C38] px-8 pt-9 pb-6 text-center text-[#FBF7F0]">
+          <div className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
+            ربيع الآخر
+          </div>
+          <div className="text-sm sm:text-base font-medium text-[#E9C8CD] mt-1 tabular-nums">
+            الشهر {toArabicDigits(4)}
+          </div>
+        </div>
+
+        {/* Hero Day Number */}
+        <div className="px-8 py-9 sm:py-11 flex flex-col items-center justify-center text-center gap-4">
+          <div className="font-display text-[108px] sm:text-[132px] font-bold leading-none text-[#A84452] tabular-nums">
+            <AnimatedNumber value={9} duration={1100} />
+          </div>
+
+          <div className="h-[1px] w-28 bg-[#3B2614]/12" />
+
+          <div
+            className={`font-display text-3xl sm:text-4xl font-bold tabular-nums transition-colors duration-500 ${
+              cueIndex >= 2 ? 'text-[#3B2614]' : 'text-[#3B2614]/60'
+            }`}
+          >
+            {cueIndex >= 2 ? <AnimatedNumber value={1448} duration={1200} /> : '١٤٤٨'}{' '}
+            <span className="text-xl sm:text-2xl text-[#A84452]">هـ</span>
+          </div>
+
+          <div
+            className={`font-editorial text-lg sm:text-xl font-medium transition-colors duration-500 ${
+              cueIndex === 1 ? 'text-[#A84452]' : 'text-[#5A3E28]'
+            }`}
+          >
+            الفصل الدراسي الأول
+          </div>
+        </div>
+      </motion.div>
+
+      <div className="h-3 shrink-0" aria-hidden="true" />
     </div>
   );
 };
@@ -642,11 +692,11 @@ function computeSlide7Progress(t: number): number {
   const lerp = (a: number, b: number, t0: number, t1: number) =>
     a + (b - a) * Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
 
-  if (t <= 124.59) return 0;
-  if (t < 129.85) return lerp(0, 28, 124.59, 129.85);
-  if (t < 137.79) return lerp(28, 56, 129.85, 137.79);
-  if (t < 146.16) return lerp(56, 78, 137.79, 146.16);
-  if (t < 153.85) return lerp(78, 100, 146.16, 153.85);
+  if (t <= 132.7) return 0;
+  if (t < 137.49) return lerp(0, 28, 132.7, 137.49);
+  if (t < 145.04) return lerp(28, 56, 137.49, 145.04);
+  if (t < 154.58) return lerp(56, 78, 145.04, 154.58);
+  if (t < 162.4) return lerp(78, 100, 154.58, 162.4);
   return 100;
 }
 
@@ -789,33 +839,33 @@ export const Slide7Exams: React.FC<SlideViewProps> = ({ cueIndex, audioTime = 0 
 };
 
 /* ============================================================================
-   SLIDE 8 — FINAL STATISTICS (100% SYNCED DONUT COUNTER + CUE-BY-CUE REVEAL)
-   Cues: 0=title, 1=praise, 2=25, 3=20, 4=30, 5=8, 6=11748 pages
+   SLIDE 8 — STUDENT STATISTICS (DONUT CHART + 4 COMPLETION CARDS)
+   Cues: 0=title, 1=praise, 2=52, 3=21, 4=29, 5=8
    ============================================================================ */
 export const Slide8Statistics: React.FC<SlideViewProps> = ({ cueIndex }) => {
   const segments: DonutSegment[] = [
     {
       id: 'two-texts',
-      label: '٢٥ طالبة حفظن متنين',
+      label: '٥٢ طالبة حفظن متنين',
       shortLabel: 'حفظن متنين',
-      detail: 'متن مختصر الأذكار والآداب ومختصر أصول الإسلام',
-      value: 25,
+      detail: 'متن مختصر الأذكار والآداب ومتن أصول الإسلام',
+      value: 52,
       color: MIRATH_COLORS.rose,
     },
     {
       id: 'one-text',
-      label: '٢٠ طالبة أتممن حفظ متن واحد',
+      label: '٢١ طالبة أتممن حفظ متن واحد',
       shortLabel: 'أتممن متن واحد',
       detail: '( متن مختصر الأذكار والآداب)',
-      value: 20,
+      value: 21,
       color: MIRATH_COLORS.espresso,
     },
     {
       id: 'continuing',
-      label: '٣٠ طالبة سيكملن الحفظ',
+      label: '٢٩ طالبة سيكملن الحفظ',
       shortLabel: 'سيكملن الحفظ',
       detail: 'سيكملن حفظ مابقي من متن( مختصر الأذكار والآداب) بالفصل الثاني إن شاء الله',
-      value: 30,
+      value: 29,
       color: MIRATH_COLORS.roseDeep,
     },
     {
@@ -828,14 +878,14 @@ export const Slide8Statistics: React.FC<SlideViewProps> = ({ cueIndex }) => {
     },
   ];
 
-  // Number of segments drawn so far based on spoken cues (cue 2 -> 1, cue 3 -> 2, cue 4 -> 3, cue 5+ -> 4)
+  // Number of segments drawn so far based on spoken cues (cue 2 -> 1, cue 3 -> 2, cue 4 -> 3, cue 5 -> 4)
   const revealedSegmentCount = Math.max(0, Math.min(4, cueIndex - 1));
-  const activeSegmentIndex = cueIndex >= 2 && cueIndex <= 5 ? cueIndex - 2 : null;
-  const showSummaryTotal = cueIndex >= 6;
+  const activeSegmentIndex = cueIndex >= 2 && cueIndex <= 4 ? cueIndex - 2 : null;
+  const showSummaryTotal = cueIndex >= 5;
 
   return (
-    <div className="flex flex-col justify-between h-full w-full gap-4 sm:gap-5 py-1 overflow-hidden">
-      <div className="text-center space-y-1.5 shrink-0">
+    <div className="flex flex-col justify-between h-full w-full gap-3.5 sm:gap-4 py-1 overflow-hidden">
+      <div className="text-center space-y-1 shrink-0">
         {cueIndex >= 0 && (
           <motion.h2
             {...cueMotion}
@@ -854,8 +904,8 @@ export const Slide8Statistics: React.FC<SlideViewProps> = ({ cueIndex }) => {
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 my-auto items-stretch">
-        <div className="lg:col-span-5 flex flex-col gap-4 justify-between">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 my-auto items-stretch">
+        <div className="lg:col-span-5 flex flex-col">
           {cueIndex >= 1 ? (
             <motion.div
               {...cueMotion}
@@ -872,62 +922,13 @@ export const Slide8Statistics: React.FC<SlideViewProps> = ({ cueIndex }) => {
           ) : (
             <div className="flex-1" aria-hidden="true" />
           )}
-
-          {cueIndex >= 6 ? (
-            <motion.div
-              {...cueMotion}
-              className="rounded-[26px] p-4 sm:p-5 bg-gradient-to-br from-[#3B2614] to-[#26170B] text-[#FBF7F0] shadow-[0_16px_36px_-12px_rgba(59,38,20,0.42)] flex items-center justify-between gap-4"
-            >
-              <div className="space-y-1">
-                <div className="text-xs sm:text-sm text-[#E9C8CD] font-medium">
-                  عدد الصفحات المحفوظة
-                </div>
-                <div className="flex items-baseline gap-2">
-                  <span className="font-display text-3xl sm:text-4xl font-bold text-white tabular-nums">
-                    &quot; <AnimatedNumber value={11748} duration={2400} /> &quot;
-                  </span>
-                  <span className="text-sm sm:text-base font-medium text-[#E9C8CD]">
-                    ولله الحمد
-                  </span>
-                </div>
-              </div>
-
-              <div className="relative w-14 h-14 shrink-0 flex items-center justify-center">
-                <svg viewBox="0 0 64 64" className="w-full h-full -rotate-90" aria-hidden="true">
-                  <circle
-                    cx="32"
-                    cy="32"
-                    r="26"
-                    fill="none"
-                    stroke="rgba(255,255,255,0.16)"
-                    strokeWidth="6"
-                  />
-                  <motion.circle
-                    cx="32"
-                    cy="32"
-                    r="26"
-                    fill="none"
-                    stroke={MIRATH_COLORS.roseLight}
-                    strokeWidth="6"
-                    strokeLinecap="round"
-                    strokeDasharray={2 * Math.PI * 26}
-                    initial={{ strokeDashoffset: 2 * Math.PI * 26 }}
-                    animate={{ strokeDashoffset: 0 }}
-                    transition={{ duration: 2.3, ease: [0.16, 1, 0.3, 1] }}
-                  />
-                </svg>
-              </div>
-            </motion.div>
-          ) : (
-            <div className="h-[92px]" aria-hidden="true" />
-          )}
         </div>
 
-        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
           {segments.map((seg, idx) => {
             const targetCue = idx + 2;
             if (cueIndex < targetCue) {
-              return <div key={seg.id} className="h-[155px]" aria-hidden="true" />;
+              return <div key={seg.id} className="h-[150px]" aria-hidden="true" />;
             }
 
             const isCurrentlySpoken = cueIndex === targetCue;
@@ -1003,16 +1004,196 @@ export const Slide8Statistics: React.FC<SlideViewProps> = ({ cueIndex }) => {
           })}
         </div>
       </div>
+
+      <div className="h-2 shrink-0" aria-hidden="true" />
     </div>
   );
 };
 
 /* ============================================================================
-   SLIDE 9 — CLOSING REFLECTION & DUA (الختام)
+   SLIDE 9 — TOTAL MEMORIZATION & REVIEW PAGES (ARCHITECTURAL DUAL-ARC DIAL)
+   Cues: 0 = saved pages (11132), 1 = review pages (46116) & total (57248)
+   ============================================================================ */
+export const Slide9Totals: React.FC<SlideViewProps> = ({ cueIndex }) => {
+  const savedPages = 11132;
+  const reviewPages = 46116;
+  const grandTotal = savedPages + reviewPages; // 57248
+  const savedPct = Math.round((savedPages / grandTotal) * 100); // 19%
+  const reviewPct = 100 - savedPct; // 81%
+
+  const r = 112;
+  const circ = 2 * Math.PI * r;
+  const gapPx = 10;
+  const savedArc = Math.max(0, circ * (savedPages / grandTotal) - gapPx);
+  const reviewArc = Math.max(0, circ * (reviewPages / grandTotal) - gapPx);
+  const savedStartOffset = 0;
+  const reviewStartOffset = -(circ * (savedPages / grandTotal));
+
+  return (
+    <div className="flex flex-col items-center justify-between h-full w-full py-3 sm:py-4 px-2 sm:px-6 overflow-hidden">
+      {/* Minimal Header */}
+      <motion.div {...cueMotion} className="text-center space-y-3 shrink-0 pt-1">
+        <h2 className="font-display text-3xl sm:text-5xl font-bold text-[#3B2614]">
+          إجمالي الحفظ والمراجعة
+        </h2>
+        <div className="h-[2px] w-20 bg-[#A84452]/55 rounded-full mx-auto" />
+      </motion.div>
+
+      {/* Open Sculptural Composition — ZERO Card Boxes, Maximum Breathing Room */}
+      <div className="w-full max-w-5xl grid grid-cols-1 md:grid-cols-12 items-center gap-8 md:gap-4 my-auto">
+        {/* Right Wing (RTL First): Saved Pages */}
+        <motion.div
+          initial={{ opacity: 0, x: 18 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
+          className="md:col-span-4 flex flex-col items-center md:items-start text-center md:text-right gap-2.5"
+        >
+          <div className="inline-flex items-center gap-2.5 text-base sm:text-lg font-bold text-[#3B2614]">
+            <span className="w-3 h-3 rounded-full bg-[#3B2614]" />
+            <span>الحفظ</span>
+          </div>
+
+          <div className="font-display text-6xl sm:text-7xl lg:text-[78px] font-bold leading-none text-[#3B2614] tracking-tight tabular-nums">
+            <AnimatedNumber value={savedPages} duration={1800} />
+          </div>
+
+          <div className="h-[2px] w-20 bg-[#3B2614]/25 rounded-full" />
+
+          <div className="text-sm sm:text-base font-medium text-[#5A3E28] tabular-nums">
+            صفحة محفوظة • <span className="font-bold text-[#3B2614]">{toArabicDigits(savedPct)}٪</span>
+          </div>
+        </motion.div>
+
+        {/* Centerpiece: Fine Dual-Arc Watch-Dial Ring */}
+        <div className="md:col-span-4 flex items-center justify-center relative">
+          <div className="relative w-[240px] h-[240px] sm:w-[276px] sm:h-[276px] flex items-center justify-center">
+            <svg viewBox="0 0 280 280" className="w-full h-full -rotate-90" aria-hidden="true">
+              {/* Whisper-thin outer & inner hairline compass rings */}
+              <circle
+                cx="140"
+                cy="140"
+                r="130"
+                fill="none"
+                stroke="rgba(59, 38, 20, 0.08)"
+                strokeWidth="1"
+              />
+              <circle
+                cx="140"
+                cy="140"
+                r="92"
+                fill="none"
+                stroke="rgba(168, 68, 82, 0.14)"
+                strokeWidth="1"
+                strokeDasharray="3 7"
+              />
+              {/* Base Track */}
+              <circle
+                cx="140"
+                cy="140"
+                r={r}
+                fill="none"
+                stroke="rgba(59, 38, 20, 0.07)"
+                strokeWidth="14"
+              />
+              {/* Espresso Arc — Saved (19%) */}
+              <motion.circle
+                cx="140"
+                cy="140"
+                r={r}
+                fill="none"
+                stroke={MIRATH_COLORS.espresso}
+                strokeWidth="14"
+                strokeLinecap="round"
+                strokeDashoffset={savedStartOffset}
+                initial={{ strokeDasharray: `0 ${circ}` }}
+                animate={{ strokeDasharray: `${savedArc} ${circ}` }}
+                transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1] }}
+              />
+              {/* Rose Arc — Review (81%) */}
+              <motion.circle
+                cx="140"
+                cy="140"
+                r={r}
+                fill="none"
+                stroke={MIRATH_COLORS.rose}
+                strokeWidth="14"
+                strokeLinecap="round"
+                strokeDashoffset={reviewStartOffset}
+                initial={{ strokeDasharray: `0 ${circ}` }}
+                animate={{
+                  strokeDasharray: cueIndex >= 1 ? `${reviewArc} ${circ}` : `0 ${circ}`,
+                }}
+                transition={{ duration: 1.8, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+              />
+            </svg>
+
+            {/* Centered Total */}
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-center gap-1 pointer-events-none">
+              <span className="text-xs sm:text-sm font-medium text-[#7D614D]">
+                إجمالي الصفحات
+              </span>
+              <span className="font-display text-4xl sm:text-[44px] font-bold leading-none text-[#3B2614] tabular-nums">
+                {cueIndex >= 1 ? (
+                  <AnimatedNumber value={grandTotal} duration={1900} />
+                ) : (
+                  <AnimatedNumber value={savedPages} duration={1600} />
+                )}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Left Wing (RTL Second): Review Pages */}
+        <motion.div
+          initial={false}
+          animate={
+            cueIndex >= 1
+              ? { opacity: 1, x: 0, filter: 'blur(0px)' }
+              : { opacity: 0.18, x: -16, filter: 'blur(3px)' }
+          }
+          transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
+          className="md:col-span-4 flex flex-col items-center md:items-end text-center md:text-left gap-2.5"
+        >
+          <div className="inline-flex items-center gap-2.5 text-base sm:text-lg font-bold text-[#7E2C38]">
+            <span>المراجعة</span>
+            <span className="w-3 h-3 rounded-full bg-[#A84452]" />
+          </div>
+
+          <div className="font-display text-6xl sm:text-7xl lg:text-[78px] font-bold leading-none text-[#7E2C38] tracking-tight tabular-nums">
+            {cueIndex >= 1 ? (
+              <AnimatedNumber value={reviewPages} duration={1900} />
+            ) : (
+              toArabicDigits(0)
+            )}
+          </div>
+
+          <div className="h-[2px] w-20 bg-[#A84452]/30 rounded-full" />
+
+          <div className="text-sm sm:text-base font-medium text-[#5A3E28] tabular-nums">
+            <span className="font-bold text-[#7E2C38]">{toArabicDigits(reviewPct)}٪</span> • صفحة مراجعة
+          </div>
+        </motion.div>
+      </div>
+
+      {/* Quiet Editorial Closing Note */}
+      <motion.p
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.8, delay: 0.2 }}
+        className="font-editorial text-base sm:text-xl font-medium text-[#7D614D] shrink-0 pb-1"
+      >
+        بحمد الله وفضله وتوفيقه
+      </motion.p>
+    </div>
+  );
+};
+
+/* ============================================================================
+   SLIDE 10 — CLOSING REFLECTION & DUA (الختام)
    Clean typographic hierarchy with uncropped logo, zero colliding underlines,
    single unified text where each phrase snaps crisply out of blur when spoken.
    ============================================================================ */
-export const Slide9Closing: React.FC<SlideViewProps> = ({ cueIndex }) => {
+export const Slide10Closing: React.FC<SlideViewProps> = ({ cueIndex }) => {
   const sentences = [
     {
       cue: 1,

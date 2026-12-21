@@ -295,7 +295,7 @@ export const AnimatedDonutChart: React.FC<AnimatedDonutChartProps> = ({
                 {toArabicDigits(totalStudents)}
               </span>
               <span className="text-xs text-[#A84452] font-semibold mt-1 tabular-nums">
-                ٨٣ في مسارات الإتمام
+                {toArabicDigits(segments.reduce((acc, s) => acc + s.value, 0))} في مسارات الإتمام
               </span>
             </motion.div>
           ) : (
