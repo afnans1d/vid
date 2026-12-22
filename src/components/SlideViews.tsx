@@ -92,10 +92,15 @@ export const Slide1Cover: React.FC<SlideViewProps> = ({ cueIndex }) => {
 };
 
 /* ============================================================================
-   SLIDE 2 — PROGRAM START DATE (MINIMAL, CLEAN TEAR-OFF CALENDAR)
-   Cues: 0 = day 9 / month 4, 1 = first semester, 2 = year 1448 AH
+   SLIDE 2 — PROGRAM START DATE (MINIMAL, PROGRESSIVE TEAR-OFF CALENDAR)
+   Cues: 0 = intro/calendar shell, 1 = day 9, 2 = month 4, 3 = semester, 4 = year 1448 AH
    ============================================================================ */
 export const Slide2Date: React.FC<SlideViewProps> = ({ cueIndex }) => {
+  const showDay = cueIndex >= 1;
+  const showMonth = cueIndex >= 2;
+  const showTerm = cueIndex >= 3;
+  const showYear = cueIndex >= 4;
+
   return (
     <div className="flex flex-col items-center justify-between h-full w-full gap-6 py-3 overflow-hidden">
       {/* Clean Title */}
@@ -106,7 +111,7 @@ export const Slide2Date: React.FC<SlideViewProps> = ({ cueIndex }) => {
         <div className="h-[2px] w-20 bg-[#A84452]/55 rounded-full mx-auto" />
       </motion.div>
 
-      {/* Single Iconic Calendar Leaf — Generous Whitespace, Zero Repetition */}
+      {/* Single Iconic Calendar Leaf — Clean Shell First, Details Appear Gradually */}
       <motion.div
         initial={{ opacity: 0, y: 16, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -122,39 +127,81 @@ export const Slide2Date: React.FC<SlideViewProps> = ({ cueIndex }) => {
           <span className="w-3.5 h-3.5 rounded-full bg-[#FBF7F0] shadow-inner border border-[#3B2614]/25" />
         </div>
 
-        {/* Month Header Strip */}
-        <div className="bg-gradient-to-l from-[#3B2614] via-[#5A3424] to-[#7E2C38] px-8 pt-9 pb-6 text-center text-[#FBF7F0]">
-          <div className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
-            ربيع الآخر
-          </div>
-          <div className="text-sm sm:text-base font-medium text-[#E9C8CD] mt-1 tabular-nums">
-            الشهر {toArabicDigits(4)}
-          </div>
+        {/* Month Header Strip — Fixed Height, Text Reveals on Cue 2 */}
+        <div className="bg-gradient-to-l from-[#3B2614] via-[#5A3424] to-[#7E2C38] px-8 pt-9 pb-6 text-center text-[#FBF7F0] min-h-[118px] flex flex-col items-center justify-center">
+          <motion.div
+            initial={false}
+            animate={
+              showMonth
+                ? { opacity: 1, y: 0, filter: 'blur(0px)' }
+                : { opacity: 0, y: 8, filter: 'blur(4px)' }
+            }
+            transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
+            aria-hidden={!showMonth}
+            className="flex flex-col items-center"
+          >
+            <div className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
+              ربيع الآخر
+            </div>
+            <div className="text-sm sm:text-base font-medium text-[#E9C8CD] mt-1 tabular-nums">
+              الشهر {toArabicDigits(4)}
+            </div>
+          </motion.div>
         </div>
 
-        {/* Hero Day Number */}
+        {/* Body Slots — Stable Height, Each Piece Reveals Calmly When Spoken */}
         <div className="px-8 py-9 sm:py-11 flex flex-col items-center justify-center text-center gap-4">
-          <div className="font-display text-[108px] sm:text-[132px] font-bold leading-none text-[#A84452] tabular-nums">
-            <AnimatedNumber value={9} duration={1900} />
+          {/* Day 9 — Cue 1 */}
+          <div className="min-h-[108px] sm:min-h-[132px] flex items-center justify-center">
+            {showDay && (
+              <motion.div
+                initial={{ opacity: 0, y: 12, scale: 0.92 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ duration: 1.05, ease: [0.22, 1, 0.36, 1] }}
+                className="font-display text-[108px] sm:text-[132px] font-bold leading-none text-[#A84452] tabular-nums"
+              >
+                <AnimatedNumber value={9} duration={1350} />
+              </motion.div>
+            )}
           </div>
 
-          <div className="h-[1px] w-28 bg-[#3B2614]/12" />
+          {/* Hairline Divider — Reveals with Year (Cue 4) */}
+          <motion.div
+            initial={false}
+            animate={showYear ? { opacity: 1, scaleX: 1 } : { opacity: 0, scaleX: 0 }}
+            transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+            className="h-[1px] w-28 bg-[#3B2614]/15"
+          />
 
-          <div
-            className={`font-display text-3xl sm:text-4xl font-bold tabular-nums transition-colors duration-700 ${
-              cueIndex >= 2 ? 'text-[#3B2614]' : 'text-[#3B2614]/60'
-            }`}
-          >
-            {cueIndex >= 2 ? <AnimatedNumber value={1448} duration={1900} /> : '١٤٤٨'}{' '}
-            <span className="text-xl sm:text-2xl text-[#A84452]">هـ</span>
+          {/* Year 1448 AH — Cue 4 */}
+          <div className="min-h-[42px] sm:min-h-[48px] flex items-center justify-center">
+            {showYear && (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 1.0, ease: [0.22, 1, 0.36, 1] }}
+                className="font-display text-3xl sm:text-4xl font-bold tabular-nums text-[#3B2614]"
+              >
+                <AnimatedNumber value={1448} duration={1850} />{' '}
+                <span className="text-xl sm:text-2xl text-[#A84452]">هـ</span>
+              </motion.div>
+            )}
           </div>
 
-          <div
-            className={`font-editorial text-lg sm:text-xl font-medium transition-colors duration-500 ${
-              cueIndex === 1 ? 'text-[#A84452]' : 'text-[#5A3E28]'
-            }`}
-          >
-            الفصل الدراسي الأول
+          {/* First Semester — Cue 3 */}
+          <div className="min-h-[30px] flex items-center justify-center">
+            {showTerm && (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
+                className={`font-editorial text-lg sm:text-xl font-medium transition-colors duration-700 ${
+                  cueIndex === 3 ? 'text-[#A84452]' : 'text-[#5A3E28]'
+                }`}
+              >
+                الفصل الدراسي الأول
+              </motion.div>
+            )}
           </div>
         </div>
       </motion.div>

@@ -84,10 +84,26 @@ export const SLIDES: SlideMeta[] = [
     endSec: 16.38,
     cues: [
       {
-        id: 's2-day-month',
+        id: 's2-intro',
         speaker: 'female',
-        text: 'ابتدأَ البرنامجُ في يومِ التاسعِ من الشهرِ الرابع.',
+        text: 'ابتدأَ البرنامجُ في يوم.',
         startSec: 6.17,
+        endSec: 7.78,
+        pauseAfterMs: 460,
+      },
+      {
+        id: 's2-day',
+        speaker: 'female',
+        text: 'التاسع.',
+        startSec: 8.24,
+        endSec: 8.81,
+        pauseAfterMs: 0,
+      },
+      {
+        id: 's2-month',
+        speaker: 'female',
+        text: 'من الشهرِ الرابع.',
+        startSec: 8.81,
         endSec: 9.97,
         pauseAfterMs: 700,
       },

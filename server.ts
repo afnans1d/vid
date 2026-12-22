@@ -340,6 +340,96 @@ async function startServer() {
     }
   });
 
+  // Lossless fast remux: takes a hardware-encoded H.264 1080p30 video-only MP4 stream
+  // from WebCodecs and muxes the exact master WAV as AAC 48kHz 256kbps without re-encoding video.
+  app.post(
+    '/api/export-video/mux-audio',
+    express.raw({ type: ['video/mp4', 'application/octet-stream'], limit: '400mb' }),
+    async (req, res) => {
+      const jobId = crypto.randomUUID();
+      const dir = path.join(os.tmpdir(), `mirath-mux-${jobId}`);
+      fs.mkdirSync(dir, { recursive: true });
+      const cleanup = () => fs.rm(dir, { recursive: true, force: true }, () => {});
+
+      try {
+        const videoBuf = req.body as Buffer;
+        if (!Buffer.isBuffer(videoBuf) || videoBuf.length < 1024) {
+          cleanup();
+          res.status(400).json({ error: 'بيانات الفيديو غير صالحة.' });
+          return;
+        }
+
+        const audioUrl = typeof req.query.audioUrl === 'string' ? req.query.audioUrl : '';
+        let audioPath: string | null = null;
+        let audioDuration = 0;
+
+        if (audioUrl.trim().length > 0) {
+          const safeName = path.basename(audioUrl.split('?')[0]);
+          const audioDir = path.resolve(process.cwd(), 'public', 'assets', 'aistudio');
+          const resolved = path.resolve(audioDir, safeName);
+          if (!resolved.startsWith(audioDir + path.sep) || !fs.existsSync(resolved)) {
+            cleanup();
+            res.status(400).json({ error: 'ملف الصوت غير موجود.' });
+            return;
+          }
+          audioPath = resolved;
+          audioDuration = await probeDuration(audioPath);
+        }
+
+        const inputVideo = path.join(dir, 'video.mp4');
+        const outputPath = path.join(dir, 'mirath_final.mp4');
+        fs.writeFileSync(inputVideo, videoBuf);
+
+        const ffmpegArgs: string[] = ['-y', '-i', inputVideo];
+        if (audioPath) {
+          ffmpegArgs.push('-i', audioPath, '-map', '0:v:0', '-map', '1:a:0');
+        } else {
+          ffmpegArgs.push('-map', '0:v:0');
+        }
+        ffmpegArgs.push('-c:v', 'copy');
+        if (audioPath) {
+          ffmpegArgs.push('-c:a', 'aac', '-b:a', '256k', '-ar', '48000');
+          if (audioDuration > 0) {
+            ffmpegArgs.push('-t', audioDuration.toFixed(3));
+          }
+        }
+        ffmpegArgs.push('-movflags', '+faststart', outputPath);
+
+        await new Promise<void>((resolve, reject) => {
+          execFile(
+            'ffmpeg',
+            ffmpegArgs,
+            { maxBuffer: 1024 * 1024 * 16 },
+            (err, _stdout, stderr) => {
+              if (err) {
+                console.error('[FFMPEG Mux Error]', stderr);
+                return reject(new Error('تعذّر دمج الصوت مع الفيديو.'));
+              }
+              resolve();
+            }
+          );
+        });
+
+        const stat = fs.statSync(outputPath);
+        res.setHeader('Content-Type', 'video/mp4');
+        res.setHeader('Content-Length', String(stat.size));
+        res.setHeader('Content-Disposition', 'attachment; filename="mirath-presentation.mp4"');
+
+        const stream = fs.createReadStream(outputPath);
+        stream.on('close', cleanup);
+        stream.on('error', cleanup);
+        stream.pipe(res);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'فشل دمج الصوت مع الفيديو.';
+        console.error('[Export Mux Error]', message);
+        cleanup();
+        if (!res.headersSent) {
+          res.status(500).json({ error: message });
+        }
+      }
+    }
+  );
+
   app.post('/api/align-audio', async (req, res) => {
     try {
       const { audioBase64, mimeType, durationSec, slides } = req.body as {

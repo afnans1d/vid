@@ -86,7 +86,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({ onClose }) => {
               حفظ المقطع
             </h3>
             <p className="text-xs sm:text-sm text-[#5A3E28]">
-              تصدير سريع لجميع الشرائح الـ ١١ بصيغة MP4 وبجودة Full HD 1080p
+              تصدير سلس لجميع الشرائح الـ ١١ بدقة Full HD 1080p • 30fps
             </p>
           </div>
           <button
@@ -117,7 +117,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({ onClose }) => {
 
             <div className="flex items-center justify-between text-xs text-[#5A3E28] tabular-nums">
               <span>{formatTime(progress.currentTime)} / {formatTime(progress.duration)}</span>
-              <span>MP4 • 1080p Full HD</span>
+              <span>MP4 • 1080p • 30fps</span>
             </div>
 
             <button
@@ -157,7 +157,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({ onClose }) => {
                     حفظ المقطع بأعلى جودة (MP4)
                   </div>
                   <div className="text-xs text-[#E9C8CD]/85 mt-0.5">
-                    1080p Full HD • جميع الشرائح متزامنة • تصدير سريع
+                    1080p Full HD • 30fps • نفس الحركة والجودة تماماً
                   </div>
                 </div>
               </div>
